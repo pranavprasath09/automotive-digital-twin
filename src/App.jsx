@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Activity, Cpu, TrendingUp } from 'lucide-react';
+import { Activity, Cpu, Gauge, Settings, Zap, Radio, TrendingUp } from 'lucide-react';
 import { VehicleCard } from './components/VehicleCard';
 import { SimulationLayout } from './components/SimulationLayout';
 import { porsche918 } from './vehicles/porsche918';
@@ -23,118 +23,112 @@ function App() {
 
   // Show landing page
   return (
-    <div className="min-h-screen bg-[#0a0a0f] relative overflow-hidden">
+    <div className="h-screen w-screen bg-[#08080c] relative overflow-hidden flex flex-col">
       {/* Background effects */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         {/* Grid pattern */}
         <div
-          className="absolute inset-0 opacity-[0.02]"
+          className="absolute inset-0 opacity-[0.025]"
           style={{
             backgroundImage: `
               linear-gradient(rgba(255,255,255,0.1) 1px, transparent 1px),
               linear-gradient(90deg, rgba(255,255,255,0.1) 1px, transparent 1px)
             `,
-            backgroundSize: '50px 50px',
+            backgroundSize: '100px 100px',
           }}
         />
 
-        {/* Cyan glow top-left */}
+        {/* Large cyan glow */}
         <div
-          className="absolute -top-40 -left-40 w-96 h-96 rounded-full blur-3xl opacity-20"
+          className="absolute -top-[500px] -left-[500px] w-[1000px] h-[1000px] rounded-full blur-3xl opacity-15"
           style={{ backgroundColor: '#00f5ff' }}
         />
 
-        {/* Orange glow bottom-right */}
+        {/* Large orange glow */}
         <div
-          className="absolute -bottom-40 -right-40 w-96 h-96 rounded-full blur-3xl opacity-20"
+          className="absolute -bottom-[500px] -right-[500px] w-[1000px] h-[1000px] rounded-full blur-3xl opacity-15"
           style={{ backgroundColor: '#ff6b00' }}
         />
       </div>
 
-      {/* Content */}
-      <div className="relative z-10 min-h-screen flex flex-col">
-        {/* Header */}
-        <header className="py-8 px-8">
-          <div className="max-w-7xl mx-auto flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-gradient-to-br from-[#00f5ff] to-[#ff6b00] rounded-lg">
-                <Activity className="w-6 h-6 text-black" />
+      {/* Header */}
+      <header className="relative z-10 px-12 py-8">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-6">
+            <div className="p-4 bg-gradient-to-br from-[#00f5ff] to-[#ff6b00] rounded-2xl">
+              <Activity className="w-8 h-8 text-black" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-normal text-white tracking-tight">Digital Twin</h1>
+              <p className="text-sm text-gray-600 tracking-widest uppercase mt-1">Automotive Simulation</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-6">
+            <div className="flex items-center gap-3 px-6 py-4 rounded-2xl bg-white/[0.03] border border-white/[0.06]">
+              <Cpu className="w-5 h-5 text-cyan-400 opacity-70" />
+              <span className="text-sm text-gray-400 font-light">Physics Engine v1.0</span>
+            </div>
+            <div className="flex items-center gap-3 px-6 py-4 rounded-2xl bg-white/[0.03] border border-white/[0.06]">
+              <Radio className="w-5 h-5 text-orange-400 opacity-70" />
+              <span className="text-sm text-gray-400 font-light">Real-time Telemetry</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Main content */}
+      <main className="relative z-10 flex-1 flex flex-col px-12 pb-10">
+        {/* Title */}
+        <div className="text-center py-10">
+          <h2 className="text-6xl font-light text-white mb-5 tracking-tight">
+            Select Your Vehicle
+          </h2>
+          <p className="text-xl text-gray-500 font-light max-w-2xl mx-auto leading-relaxed">
+            Experience real-time powertrain, transmission, and suspension physics simulation
+          </p>
+        </div>
+
+        {/* Vehicle cards - fill remaining space */}
+        <div className="flex-1 grid grid-cols-2 gap-12 min-h-0">
+          <VehicleCard
+            vehicle={porsche918}
+            accent="cyan"
+            onSelect={() => handleSelectVehicle(porsche918)}
+          />
+          <VehicleCard
+            vehicle={bmwM5}
+            accent="orange"
+            onSelect={() => handleSelectVehicle(bmwM5)}
+          />
+        </div>
+
+        {/* Features bar */}
+        <div className="mt-10 grid grid-cols-4 gap-8">
+          {[
+            { icon: Gauge, label: 'Powertrain', desc: 'Torque & HP curves', color: '#00f5ff' },
+            { icon: Settings, label: 'Transmission', desc: 'Animated gearbox', color: '#a855f7' },
+            { icon: TrendingUp, label: 'Suspension', desc: 'Weight transfer', color: '#22c55e' },
+            { icon: Zap, label: 'Telemetry', desc: 'Live data feeds', color: '#ff6b00' },
+          ].map((feature) => (
+            <div
+              key={feature.label}
+              className="flex items-center gap-6 p-6 rounded-2xl bg-white/[0.02] border border-white/[0.05]"
+            >
+              <div
+                className="p-4 rounded-xl"
+                style={{ backgroundColor: `${feature.color}10` }}
+              >
+                <feature.icon className="w-6 h-6 opacity-80" style={{ color: feature.color }} />
               </div>
               <div>
-                <h1 className="text-xl font-bold text-white tracking-tight">Digital Twin</h1>
-                <p className="text-xs text-gray-500 uppercase tracking-widest">Automotive Simulation</p>
+                <p className="text-lg font-normal text-white">{feature.label}</p>
+                <p className="text-sm text-gray-600 font-light mt-1">{feature.desc}</p>
               </div>
             </div>
-
-            <div className="flex items-center gap-6">
-              <div className="flex items-center gap-2 text-gray-500">
-                <Cpu className="w-4 h-4" />
-                <span className="text-xs uppercase tracking-wider">Physics Engine v1.0</span>
-              </div>
-              <div className="flex items-center gap-2 text-gray-500">
-                <TrendingUp className="w-4 h-4" />
-                <span className="text-xs uppercase tracking-wider">Real-time Telemetry</span>
-              </div>
-            </div>
-          </div>
-        </header>
-
-        {/* Main content */}
-        <main className="flex-1 flex items-center justify-center px-8 py-12">
-          <div className="max-w-6xl w-full">
-            {/* Title section */}
-            <div className="text-center mb-16">
-              <h2 className="text-5xl font-bold text-white mb-4 tracking-tight">
-                Select Your Vehicle
-              </h2>
-              <p className="text-gray-400 text-lg max-w-2xl mx-auto">
-                Choose a high-performance vehicle to begin the digital twin simulation.
-                Experience real-time powertrain, transmission, and suspension physics.
-              </p>
-            </div>
-
-            {/* Vehicle cards */}
-            <div className="grid md:grid-cols-2 gap-8">
-              <VehicleCard
-                vehicle={porsche918}
-                accent="cyan"
-                onSelect={() => handleSelectVehicle(porsche918)}
-              />
-              <VehicleCard
-                vehicle={bmwM5}
-                accent="orange"
-                onSelect={() => handleSelectVehicle(bmwM5)}
-              />
-            </div>
-
-            {/* Features */}
-            <div className="mt-16 grid grid-cols-4 gap-6">
-              {[
-                { label: 'Powertrain', desc: 'Torque & HP curves' },
-                { label: 'Transmission', desc: 'Gear simulation' },
-                { label: 'Suspension', desc: 'Weight transfer' },
-                { label: 'Telemetry', desc: 'Real-time data' },
-              ].map((feature, i) => (
-                <div
-                  key={feature.label}
-                  className="text-center p-4 rounded-xl bg-white/[0.02] border border-white/5"
-                >
-                  <p className="text-white font-medium mb-1">{feature.label}</p>
-                  <p className="text-xs text-gray-500">{feature.desc}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </main>
-
-        {/* Footer */}
-        <footer className="py-6 px-8 border-t border-white/5">
-          <div className="max-w-7xl mx-auto flex items-center justify-between text-xs text-gray-600">
-            <p>Automotive Digital Twin Simulation Platform</p>
-            <p>Built with React + Vite</p>
-          </div>
-        </footer>
-      </div>
+          ))}
+        </div>
+      </main>
     </div>
   );
 }
