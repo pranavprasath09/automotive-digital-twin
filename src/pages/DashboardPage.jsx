@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useMemo, memo } from 'react';
 import { ThrottleSlider } from '../components/ThrottleSlider';
 import { Activity, Gauge, Zap, Cpu } from 'lucide-react';
 import {
@@ -22,42 +22,15 @@ function SectionHeader({ title, icon: Icon, accentColor, accentRgb }) {
   );
 }
 
-// Premium SVG Tachometer - perfect circle, never distorts
-function Tachometer({ rpm, redline, idleRpm, accentColor, accentRgb }) {
-  const [animatedRpm, setAnimatedRpm] = useState(idleRpm);
-  const animationRef = useRef(null);
-  const targetRpmRef = useRef(rpm);
-
-  // Smooth animation loop
-  useEffect(() => {
-    targetRpmRef.current = rpm;
-
-    const animate = () => {
-      setAnimatedRpm(prev => {
-        const diff = targetRpmRef.current - prev;
-        return prev + diff * 0.12;
-      });
-      animationRef.current = requestAnimationFrame(animate);
-    };
-
-    animationRef.current = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(animationRef.current);
-  }, [rpm]);
-
+// Static gauge face - renders once, never re-renders
+const TachometerFace = memo(function TachometerFace({ redline, accentColor }) {
   // Arc configuration: 7 o'clock to 5 o'clock (270 degrees)
-  const startAngle = 135; // 7 o'clock position
-  const endAngle = 405;   // 5 o'clock position (135 + 270)
+  const startAngle = 135;
+  const endAngle = 405;
   const totalAngle = endAngle - startAngle;
-
   const rpmRange = redline + 500;
-  const rpmPercent = animatedRpm / redline;
-  const currentRpmAngle = startAngle + (animatedRpm / rpmRange) * totalAngle;
 
-  // Zone boundaries (as percentages of redline)
-  const cyanEndPercent = 0.6;
-  const yellowEndPercent = 0.85;
-
-  // Convert angle to SVG arc coordinates
+  // Convert angle to SVG coordinates
   const polarToCartesian = (angle, radius) => {
     const rad = (angle - 90) * (Math.PI / 180);
     return {
@@ -74,244 +47,236 @@ function Tachometer({ rpm, redline, idleRpm, accentColor, accentRgb }) {
     return `M ${start.x} ${start.y} A ${radius} ${radius} 0 ${largeArc} 1 ${end.x} ${end.y}`;
   };
 
-  // Calculate zone angles
-  const cyanEndAngle = startAngle + (cyanEndPercent * redline / rpmRange) * totalAngle;
-  const yellowEndAngle = startAngle + (yellowEndPercent * redline / rpmRange) * totalAngle;
-  const redStartAngle = yellowEndAngle;
+  // Zone angles
+  const cyanEndAngle = startAngle + (0.6 * redline / rpmRange) * totalAngle;
+  const yellowEndAngle = startAngle + (0.85 * redline / rpmRange) * totalAngle;
 
-  // Generate tick marks
-  const ticks = [];
-  for (let i = 0; i <= rpmRange; i += 1000) {
-    const angle = startAngle + (i / rpmRange) * totalAngle;
-    const isRedzone = i >= redline;
-    const isMajor = true; // All 1k marks are major now
+  // Generate ticks for 1k intervals (skip 0, show 1-9)
+  const ticks = useMemo(() => {
+    const result = [];
+    for (let i = 1000; i <= rpmRange; i += 1000) {
+      const angle = startAngle + (i / rpmRange) * totalAngle;
+      const isRedzone = i >= redline;
 
-    const innerRadius = 72;
-    const outerRadius = 82;
-    const textRadius = 62;
+      const innerPoint = polarToCartesian(angle, 72);
+      const outerPoint = polarToCartesian(angle, 84);
+      const textPoint = polarToCartesian(angle, 58);
 
-    const innerPoint = polarToCartesian(angle, innerRadius);
-    const outerPoint = polarToCartesian(angle, outerRadius);
-    const textPoint = polarToCartesian(angle, textRadius);
-
-    ticks.push({
-      key: i,
-      x1: innerPoint.x,
-      y1: innerPoint.y,
-      x2: outerPoint.x,
-      y2: outerPoint.y,
-      textX: textPoint.x,
-      textY: textPoint.y,
-      label: (i / 1000).toString(),
-      isRedzone,
-      isMajor,
-    });
-  }
-
-  // Determine current zone color for glow
-  let zoneColor = '#00f5ff'; // cyan
-  if (rpmPercent >= 0.85) {
-    zoneColor = '#ff3333'; // red
-  } else if (rpmPercent >= 0.6) {
-    zoneColor = '#ffcc00'; // yellow
-  }
-
-  // Needle path (triangle pointing up, will be rotated)
-  const needleLength = 70;
+      result.push({
+        rpm: i,
+        x1: innerPoint.x,
+        y1: innerPoint.y,
+        x2: outerPoint.x,
+        y2: outerPoint.y,
+        textX: textPoint.x,
+        textY: textPoint.y,
+        label: (i / 1000).toString(),
+        isRedzone,
+      });
+    }
+    return result;
+  }, [redline, rpmRange, startAngle, totalAngle]);
 
   return (
-    <div className="relative w-full h-full flex items-center justify-center">
-      {/* Fixed aspect ratio container */}
-      <div className="relative" style={{ width: '100%', maxWidth: '320px', aspectRatio: '1' }}>
+    <g>
+      {/* Background arc track */}
+      <path
+        d={createArc(startAngle, endAngle, 85)}
+        fill="none"
+        stroke="rgba(255,255,255,0.1)"
+        strokeWidth="8"
+        strokeLinecap="round"
+      />
+
+      {/* Cyan zone (0-60%) */}
+      <path
+        d={createArc(startAngle, cyanEndAngle, 85)}
+        fill="none"
+        stroke="#00f5ff"
+        strokeWidth="4"
+        strokeLinecap="round"
+      />
+
+      {/* Yellow zone (60-85%) */}
+      <path
+        d={createArc(cyanEndAngle, yellowEndAngle, 85)}
+        fill="none"
+        stroke="#ffcc00"
+        strokeWidth="4"
+        strokeLinecap="round"
+      />
+
+      {/* Red zone (85-100%) */}
+      <path
+        d={createArc(yellowEndAngle, endAngle, 85)}
+        fill="none"
+        stroke="#ff3333"
+        strokeWidth="4"
+        strokeLinecap="round"
+      />
+
+      {/* Static tick marks and numbers */}
+      {ticks.map((tick) => (
+        <g key={tick.rpm}>
+          <line
+            x1={tick.x1}
+            y1={tick.y1}
+            x2={tick.x2}
+            y2={tick.y2}
+            stroke={tick.isRedzone ? '#ff3333' : 'rgba(255,255,255,0.8)'}
+            strokeWidth="2"
+          />
+          <text
+            x={tick.textX}
+            y={tick.textY}
+            fill={tick.isRedzone ? '#ff3333' : 'rgba(255,255,255,0.9)'}
+            fontSize="12"
+            fontFamily="monospace"
+            fontWeight="600"
+            textAnchor="middle"
+            dominantBaseline="middle"
+          >
+            {tick.label}
+          </text>
+        </g>
+      ))}
+
+      {/* Center pivot base */}
+      <circle cx="100" cy="100" r="10" fill="#1a1a24" />
+      <circle cx="100" cy="100" r="6" fill={accentColor} />
+    </g>
+  );
+});
+
+// Animated needle only - updates via requestAnimationFrame
+function TachometerNeedle({ rpm, redline, accentColor }) {
+  const needleRef = useRef(null);
+  const animatedRpmRef = useRef(rpm);
+  const animationRef = useRef(null);
+
+  const startAngle = 135;
+  const totalAngle = 270;
+  const rpmRange = redline + 500;
+
+  useEffect(() => {
+    const animate = () => {
+      const diff = rpm - animatedRpmRef.current;
+      animatedRpmRef.current += diff * 0.1;
+
+      const currentAngle = startAngle + (animatedRpmRef.current / rpmRange) * totalAngle;
+
+      if (needleRef.current) {
+        needleRef.current.setAttribute('transform', `rotate(${currentAngle}, 100, 100)`);
+      }
+
+      animationRef.current = requestAnimationFrame(animate);
+    };
+
+    animationRef.current = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(animationRef.current);
+  }, [rpm, rpmRange]);
+
+  const isRedzone = rpm >= redline * 0.9;
+  const needleColor = isRedzone ? '#ff3333' : '#ffffff';
+
+  return (
+    <g ref={needleRef} transform={`rotate(${startAngle}, 100, 100)`}>
+      {/* Simple clean needle line */}
+      <line
+        x1="100"
+        y1="100"
+        x2="100"
+        y2="22"
+        stroke={needleColor}
+        strokeWidth="3"
+        strokeLinecap="round"
+        style={{ filter: `drop-shadow(0 0 4px ${needleColor})` }}
+      />
+    </g>
+  );
+}
+
+// RPM Display - separate component for the digital readout
+function TachometerDisplay({ rpm, redline, accentColor }) {
+  const [displayRpm, setDisplayRpm] = useState(rpm);
+  const animationRef = useRef(null);
+  const targetRef = useRef(rpm);
+
+  useEffect(() => {
+    targetRef.current = rpm;
+
+    const animate = () => {
+      setDisplayRpm(prev => {
+        const diff = targetRef.current - prev;
+        return prev + diff * 0.1;
+      });
+      animationRef.current = requestAnimationFrame(animate);
+    };
+
+    animationRef.current = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(animationRef.current);
+  }, [rpm]);
+
+  return (
+    <g>
+      <text
+        x="100"
+        y="140"
+        fill="#ffffff"
+        fontSize="24"
+        fontFamily="monospace"
+        fontWeight="bold"
+        textAnchor="middle"
+        dominantBaseline="middle"
+        style={{ filter: `drop-shadow(0 0 8px ${accentColor})` }}
+      >
+        {Math.round(displayRpm).toLocaleString()}
+      </text>
+      <text
+        x="100"
+        y="156"
+        fill="rgba(255,255,255,0.5)"
+        fontSize="9"
+        fontFamily="system-ui"
+        textAnchor="middle"
+        dominantBaseline="middle"
+      >
+        RPM
+      </text>
+      <text
+        x="100"
+        y="175"
+        fill="#ff3333"
+        fontSize="8"
+        fontFamily="monospace"
+        textAnchor="middle"
+        dominantBaseline="middle"
+      >
+        REDLINE {redline.toLocaleString()}
+      </text>
+    </g>
+  );
+}
+
+// Main Tachometer - combines static face, animated needle, and display
+function Tachometer({ rpm, redline, idleRpm, accentColor, accentRgb }) {
+  return (
+    <div className="w-full h-full flex items-center justify-center p-4">
+      <div style={{ width: '280px', height: '280px' }}>
         <svg
           viewBox="0 0 200 200"
-          className="w-full h-full"
-          style={{ overflow: 'visible' }}
+          width="100%"
+          height="100%"
+          style={{ display: 'block' }}
         >
-          <defs>
-            {/* Glow filters */}
-            <filter id="needleGlow" x="-50%" y="-50%" width="200%" height="200%">
-              <feGaussianBlur stdDeviation="2" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-            <filter id="arcGlow" x="-20%" y="-20%" width="140%" height="140%">
-              <feGaussianBlur stdDeviation="3" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-            <filter id="textGlow" x="-50%" y="-50%" width="200%" height="200%">
-              <feGaussianBlur stdDeviation="4" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
+          {/* Static gauge face - renders once */}
+          <TachometerFace redline={redline} accentColor={accentColor} />
 
-            {/* Radial gradient for background glow */}
-            <radialGradient id="bgGlow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor={zoneColor} stopOpacity="0.08" />
-              <stop offset="70%" stopColor={zoneColor} stopOpacity="0.02" />
-              <stop offset="100%" stopColor={zoneColor} stopOpacity="0" />
-            </radialGradient>
-          </defs>
+          {/* Animated needle - updates via RAF */}
+          <TachometerNeedle rpm={rpm} redline={redline} accentColor={accentColor} />
 
-          {/* Background glow circle */}
-          <circle cx="100" cy="100" r="95" fill="url(#bgGlow)" />
-
-          {/* Background arc track */}
-          <path
-            d={createArc(startAngle, endAngle, 85)}
-            fill="none"
-            stroke="rgba(255,255,255,0.08)"
-            strokeWidth="6"
-            strokeLinecap="round"
-          />
-
-          {/* Cyan zone (0-60%) */}
-          <path
-            d={createArc(startAngle, cyanEndAngle, 85)}
-            fill="none"
-            stroke="#00f5ff"
-            strokeWidth="4"
-            strokeLinecap="round"
-            opacity="0.9"
-            filter="url(#arcGlow)"
-          />
-
-          {/* Yellow zone (60-85%) */}
-          <path
-            d={createArc(cyanEndAngle, yellowEndAngle, 85)}
-            fill="none"
-            stroke="#ffcc00"
-            strokeWidth="4"
-            strokeLinecap="round"
-            opacity="0.9"
-            filter="url(#arcGlow)"
-          />
-
-          {/* Red zone (85-100%) */}
-          <path
-            d={createArc(redStartAngle, endAngle, 85)}
-            fill="none"
-            stroke="#ff3333"
-            strokeWidth="4"
-            strokeLinecap="round"
-            opacity="0.9"
-            filter="url(#arcGlow)"
-          />
-
-          {/* Tick marks */}
-          {ticks.map((tick) => (
-            <g key={tick.key}>
-              <line
-                x1={tick.x1}
-                y1={tick.y1}
-                x2={tick.x2}
-                y2={tick.y2}
-                stroke={tick.isRedzone ? '#ff3333' : 'rgba(255,255,255,0.7)'}
-                strokeWidth={tick.isMajor ? 2 : 1}
-                strokeLinecap="round"
-              />
-              {tick.isMajor && (
-                <text
-                  x={tick.textX}
-                  y={tick.textY}
-                  fill={tick.isRedzone ? '#ff3333' : 'rgba(255,255,255,0.8)'}
-                  fontSize="10"
-                  fontFamily="monospace"
-                  fontWeight="bold"
-                  textAnchor="middle"
-                  dominantBaseline="middle"
-                >
-                  {tick.label}
-                </text>
-              )}
-            </g>
-          ))}
-
-          {/* Needle with glow */}
-          <g
-            transform={`rotate(${currentRpmAngle - 90}, 100, 100)`}
-            filter="url(#needleGlow)"
-          >
-            {/* Needle glow trail */}
-            <line
-              x1="100"
-              y1="100"
-              x2="100"
-              y2={100 - needleLength + 5}
-              stroke={rpmPercent > 0.9 ? '#ff3333' : '#ffffff'}
-              strokeWidth="4"
-              strokeLinecap="round"
-              opacity="0.3"
-            />
-            {/* Main needle */}
-            <polygon
-              points={`100,${100 - needleLength} 96,115 100,120 104,115`}
-              fill={rpmPercent > 0.9 ? '#ff3333' : '#ffffff'}
-              style={{
-                filter: `drop-shadow(0 0 6px ${rpmPercent > 0.9 ? '#ff3333' : '#ffffff'})`,
-              }}
-            />
-          </g>
-
-          {/* Center hub */}
-          <circle cx="100" cy="100" r="12" fill="#1a1a24" />
-          <circle
-            cx="100"
-            cy="100"
-            r="8"
-            fill={rpmPercent > 0.9 ? '#ff3333' : accentColor}
-            style={{
-              filter: `drop-shadow(0 0 8px ${rpmPercent > 0.9 ? '#ff3333' : accentColor})`,
-            }}
-          />
-
-          {/* Center RPM display */}
-          <text
-            x="100"
-            y="145"
-            fill="#ffffff"
-            fontSize="28"
-            fontFamily="monospace"
-            fontWeight="bold"
-            textAnchor="middle"
-            dominantBaseline="middle"
-            filter="url(#textGlow)"
-            style={{ filter: `drop-shadow(0 0 10px ${accentColor})` }}
-          >
-            {Math.round(animatedRpm).toLocaleString()}
-          </text>
-          <text
-            x="100"
-            y="162"
-            fill="rgba(255,255,255,0.5)"
-            fontSize="10"
-            fontFamily="system-ui"
-            textAnchor="middle"
-            dominantBaseline="middle"
-          >
-            RPM
-          </text>
-
-          {/* Redline indicator */}
-          <text
-            x="100"
-            y="182"
-            fill="#ff3333"
-            fontSize="8"
-            fontFamily="monospace"
-            textAnchor="middle"
-            dominantBaseline="middle"
-            style={{ filter: 'drop-shadow(0 0 4px #ff3333)' }}
-          >
-            REDLINE {redline.toLocaleString()}
-          </text>
+          {/* Digital RPM display */}
+          <TachometerDisplay rpm={rpm} redline={redline} accentColor={accentColor} />
         </svg>
       </div>
     </div>
