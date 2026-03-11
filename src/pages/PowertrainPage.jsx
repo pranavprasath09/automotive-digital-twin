@@ -1,6 +1,4 @@
 import {
-  LineChart,
-  Line,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -9,13 +7,14 @@ import {
   ReferenceLine,
   Area,
   ComposedChart,
+  Line,
 } from 'recharts';
 import { HybridDisplay } from '../components/HybridDisplay';
 import { TurboDisplay } from '../components/TurboDisplay';
 import { ThrottleSlider } from '../components/ThrottleSlider';
 import { porsche918TorqueCurve } from '../vehicles/porsche918';
 import { bmwM5TorqueCurve } from '../vehicles/bmwM5';
-import { Flame, Zap, Gauge, Activity } from 'lucide-react';
+import { Flame, Activity } from 'lucide-react';
 
 export function PowertrainPage({ vehicle, simulation, accentColor, accentRgb }) {
   const { state, setThrottle } = simulation;
@@ -30,13 +29,20 @@ export function PowertrainPage({ vehicle, simulation, accentColor, accentRgb }) 
   const CustomTooltip = ({ active, payload, label }) => {
     if (active && payload && payload.length) {
       return (
-        <div className="bg-[#1a1a24] border border-white/10 rounded-lg p-3 shadow-xl">
-          <p className="text-xs text-gray-400 mb-2">{label?.toLocaleString()} RPM</p>
-          <p className="text-sm" style={{ color: accentColor }}>
-            Torque: <span className="font-bold">{payload[0]?.value} Nm</span>
+        <div
+          className="rounded-xl p-4 border"
+          style={{
+            backgroundColor: 'rgba(15,15,20,0.95)',
+            borderColor: 'rgba(255,255,255,0.1)',
+            boxShadow: '0 4px 20px rgba(0,0,0,0.5)',
+          }}
+        >
+          <p className="text-sm text-gray-400 font-light mb-3">{label?.toLocaleString()} RPM</p>
+          <p className="text-base font-mono" style={{ color: accentColor }}>
+            {payload[0]?.value} <span className="text-xs text-gray-500">Nm</span>
           </p>
-          <p className="text-sm text-orange-400">
-            Power: <span className="font-bold">{payload[1]?.value} HP</span>
+          <p className="text-base font-mono text-orange-400">
+            {payload[1]?.value} <span className="text-xs text-gray-500">HP</span>
           </p>
         </div>
       );
@@ -45,73 +51,84 @@ export function PowertrainPage({ vehicle, simulation, accentColor, accentRgb }) 
   };
 
   return (
-    <div className="h-full p-6 flex gap-6">
+    <div className="h-full p-8 flex gap-8">
       {/* Left - Large torque/power chart */}
-      <div className="flex-1 flex flex-col gap-4">
-        <div className="flex-1 bg-[#12121a] rounded-xl p-6 border border-white/5">
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center gap-3">
+      <div className="flex-1 flex flex-col gap-6">
+        <div
+          className="flex-1 rounded-2xl p-8 border"
+          style={{
+            backgroundColor: 'rgba(255,255,255,0.02)',
+            borderColor: 'rgba(255,255,255,0.06)',
+          }}
+        >
+          <div className="flex items-center justify-between mb-8">
+            <div className="flex items-center gap-4">
               <div
-                className="p-2 rounded-lg"
-                style={{ backgroundColor: `rgba(${accentRgb}, 0.15)` }}
+                className="p-3 rounded-xl border"
+                style={{
+                  backgroundColor: `rgba(${accentRgb}, 0.1)`,
+                  borderColor: `rgba(${accentRgb}, 0.2)`,
+                }}
               >
                 <Activity className="w-5 h-5" style={{ color: accentColor }} />
               </div>
               <div>
-                <h2 className="text-lg font-bold text-white">Power & Torque Curves</h2>
-                <p className="text-xs text-gray-500">{vehicle.engine.type}</p>
+                <h2 className="text-xl font-light text-white tracking-wide">Power & Torque Curves</h2>
+                <p className="text-sm text-gray-500 font-light mt-1">{vehicle.engine.type}</p>
               </div>
             </div>
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full" style={{ backgroundColor: accentColor }} />
-                <span className="text-xs text-gray-400">Torque (Nm)</span>
+            <div className="flex items-center gap-6">
+              <div className="flex items-center gap-3">
+                <div
+                  className="w-3 h-3 rounded-full"
+                  style={{ backgroundColor: accentColor, boxShadow: `0 0 10px ${accentColor}` }}
+                />
+                <span className="text-sm text-gray-400 font-light">Torque (Nm)</span>
               </div>
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full bg-orange-500" />
-                <span className="text-xs text-gray-400">Power (HP)</span>
+              <div className="flex items-center gap-3">
+                <div
+                  className="w-3 h-3 rounded-full bg-orange-500"
+                  style={{ boxShadow: '0 0 10px #ff6b00' }}
+                />
+                <span className="text-sm text-gray-400 font-light">Power (HP)</span>
               </div>
             </div>
           </div>
 
-          <div className="h-[calc(100%-4rem)]">
+          <div className="h-[calc(100%-5rem)]">
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+              <ComposedChart data={chartData} margin={{ top: 20, right: 40, left: 20, bottom: 30 }}>
                 <defs>
                   <linearGradient id={`torqueGrad-${vehicle.id}`} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor={accentColor} stopOpacity={0.4} />
+                    <stop offset="5%" stopColor={accentColor} stopOpacity={0.3} />
                     <stop offset="95%" stopColor={accentColor} stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="hpGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#ff6b00" stopOpacity={0.4} />
-                    <stop offset="95%" stopColor="#ff6b00" stopOpacity={0} />
                   </linearGradient>
                 </defs>
 
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
 
                 <XAxis
                   dataKey="rpm"
-                  tick={{ fill: 'rgba(255,255,255,0.5)', fontSize: 12 }}
+                  tick={{ fill: 'rgba(255,255,255,0.4)', fontSize: 11, fontFamily: 'monospace' }}
                   tickFormatter={(v) => `${v / 1000}k`}
-                  axisLine={{ stroke: 'rgba(255,255,255,0.1)' }}
-                  label={{ value: 'RPM', position: 'bottom', fill: 'rgba(255,255,255,0.4)', fontSize: 12 }}
+                  axisLine={{ stroke: 'rgba(255,255,255,0.08)' }}
+                  tickLine={{ stroke: 'rgba(255,255,255,0.08)' }}
                 />
 
                 <YAxis
                   yAxisId="torque"
-                  tick={{ fill: 'rgba(255,255,255,0.5)', fontSize: 12 }}
-                  axisLine={{ stroke: 'rgba(255,255,255,0.1)' }}
-                  label={{ value: 'Torque (Nm)', angle: -90, position: 'insideLeft', fill: 'rgba(255,255,255,0.4)', fontSize: 12 }}
+                  tick={{ fill: 'rgba(255,255,255,0.4)', fontSize: 11, fontFamily: 'monospace' }}
+                  axisLine={{ stroke: 'rgba(255,255,255,0.08)' }}
+                  tickLine={{ stroke: 'rgba(255,255,255,0.08)' }}
                   domain={[0, vehicle.engine.maxTorque * 1.1]}
                 />
 
                 <YAxis
                   yAxisId="hp"
                   orientation="right"
-                  tick={{ fill: 'rgba(255,255,255,0.5)', fontSize: 12 }}
-                  axisLine={{ stroke: 'rgba(255,255,255,0.1)' }}
-                  label={{ value: 'Power (HP)', angle: 90, position: 'insideRight', fill: 'rgba(255,255,255,0.4)', fontSize: 12 }}
+                  tick={{ fill: 'rgba(255,255,255,0.4)', fontSize: 11, fontFamily: 'monospace' }}
+                  axisLine={{ stroke: 'rgba(255,255,255,0.08)' }}
+                  tickLine={{ stroke: 'rgba(255,255,255,0.08)' }}
                   domain={[0, vehicle.engine.maxHorsepower * 1.1]}
                 />
 
@@ -122,14 +139,15 @@ export function PowertrainPage({ vehicle, simulation, accentColor, accentRgb }) 
                   yAxisId="torque"
                   stroke="#ff3333"
                   strokeDasharray="5 5"
-                  label={{ value: 'REDLINE', fill: '#ff3333', fontSize: 10 }}
+                  strokeWidth={1}
                 />
 
                 <ReferenceLine
                   x={state.rpm}
                   yAxisId="torque"
                   stroke={accentColor}
-                  strokeWidth={3}
+                  strokeWidth={2}
+                  style={{ filter: `drop-shadow(0 0 8px ${accentColor})` }}
                 />
 
                 <Area
@@ -138,7 +156,8 @@ export function PowertrainPage({ vehicle, simulation, accentColor, accentRgb }) 
                   dataKey="torque"
                   stroke={accentColor}
                   fill={`url(#torqueGrad-${vehicle.id})`}
-                  strokeWidth={3}
+                  strokeWidth={2}
+                  style={{ filter: `drop-shadow(0 0 4px ${accentColor})` }}
                 />
 
                 <Line
@@ -146,8 +165,9 @@ export function PowertrainPage({ vehicle, simulation, accentColor, accentRgb }) 
                   type="monotone"
                   dataKey="hp"
                   stroke="#ff6b00"
-                  strokeWidth={3}
+                  strokeWidth={2}
                   dot={false}
+                  style={{ filter: 'drop-shadow(0 0 4px #ff6b00)' }}
                 />
               </ComposedChart>
             </ResponsiveContainer>
@@ -163,67 +183,97 @@ export function PowertrainPage({ vehicle, simulation, accentColor, accentRgb }) 
       </div>
 
       {/* Right - Engine details and vehicle-specific */}
-      <div className="w-96 flex flex-col gap-4">
+      <div className="w-[400px] flex flex-col gap-6">
         {/* Current output */}
-        <div className="bg-[#12121a] rounded-xl p-4 border border-white/5">
-          <div className="text-xs text-gray-400 uppercase tracking-wider mb-4">
+        <div
+          className="rounded-2xl p-6 border"
+          style={{
+            backgroundColor: 'rgba(255,255,255,0.02)',
+            borderColor: 'rgba(255,255,255,0.06)',
+          }}
+        >
+          <div className="text-xs text-gray-500 uppercase tracking-widest font-light mb-6">
             Current Output
           </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="text-center p-4 rounded-lg" style={{ backgroundColor: `rgba(${accentRgb}, 0.1)` }}>
-              <div className="text-3xl font-bold" style={{ color: accentColor }}>
+          <div className="grid grid-cols-2 gap-6">
+            <div
+              className="text-center p-6 rounded-xl border"
+              style={{
+                backgroundColor: `rgba(${accentRgb}, 0.08)`,
+                borderColor: `rgba(${accentRgb}, 0.15)`,
+              }}
+            >
+              <div
+                className="text-4xl font-mono font-light"
+                style={{ color: accentColor, textShadow: `0 0 20px rgba(${accentRgb}, 0.4)` }}
+              >
                 {Math.round(state.torque)}
               </div>
-              <div className="text-xs text-gray-500 mt-1">Nm Torque</div>
+              <div className="text-sm text-gray-500 font-light mt-2 tracking-wide">Nm Torque</div>
             </div>
-            <div className="text-center p-4 rounded-lg bg-orange-500/10">
-              <div className="text-3xl font-bold text-orange-400">
+            <div
+              className="text-center p-6 rounded-xl border"
+              style={{
+                backgroundColor: 'rgba(255,107,0,0.08)',
+                borderColor: 'rgba(255,107,0,0.15)',
+              }}
+            >
+              <div
+                className="text-4xl font-mono font-light text-orange-400"
+                style={{ textShadow: '0 0 20px rgba(255,107,0,0.4)' }}
+              >
                 {Math.round(state.horsepower)}
               </div>
-              <div className="text-xs text-gray-500 mt-1">Horsepower</div>
+              <div className="text-sm text-gray-500 font-light mt-2 tracking-wide">Horsepower</div>
             </div>
           </div>
         </div>
 
         {/* Engine specs */}
-        <div className="bg-[#12121a] rounded-xl p-4 border border-white/5">
-          <div className="flex items-center gap-2 mb-4">
-            <Flame className="w-4 h-4" style={{ color: accentColor }} />
-            <span className="text-xs text-gray-400 uppercase tracking-wider">
+        <div
+          className="rounded-2xl p-6 border"
+          style={{
+            backgroundColor: 'rgba(255,255,255,0.02)',
+            borderColor: 'rgba(255,255,255,0.06)',
+          }}
+        >
+          <div className="flex items-center gap-3 mb-6">
+            <Flame className="w-4 h-4" style={{ color: accentColor, opacity: 0.7 }} />
+            <span className="text-xs text-gray-500 uppercase tracking-widest font-light">
               Engine Specifications
             </span>
           </div>
-          <div className="space-y-3">
-            <div className="flex justify-between">
-              <span className="text-sm text-gray-500">Configuration</span>
-              <span className="text-sm text-white">{vehicle.engine.type}</span>
+          <div className="space-y-5">
+            <div className="flex justify-between items-center">
+              <span className="text-sm text-gray-500 font-light">Configuration</span>
+              <span className="text-sm text-white font-light">{vehicle.engine.type}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-sm text-gray-500">Displacement</span>
-              <span className="text-sm text-white">{vehicle.engine.displacement}L</span>
+            <div className="flex justify-between items-center">
+              <span className="text-sm text-gray-500 font-light">Displacement</span>
+              <span className="text-sm font-mono text-white">{vehicle.engine.displacement}L</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-sm text-gray-500">Peak Power</span>
-              <span className="text-sm font-medium" style={{ color: accentColor }}>
-                {vehicle.engine.maxHorsepower} HP
+            <div className="flex justify-between items-center">
+              <span className="text-sm text-gray-500 font-light">Peak Power</span>
+              <span className="text-sm font-mono" style={{ color: accentColor }}>
+                {vehicle.engine.maxHorsepower} <span className="text-xs text-gray-500">HP</span>
               </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-sm text-gray-500">Peak Torque</span>
-              <span className="text-sm font-medium" style={{ color: accentColor }}>
-                {vehicle.engine.maxTorque} Nm
+            <div className="flex justify-between items-center">
+              <span className="text-sm text-gray-500 font-light">Peak Torque</span>
+              <span className="text-sm font-mono" style={{ color: accentColor }}>
+                {vehicle.engine.maxTorque} <span className="text-xs text-gray-500">Nm</span>
               </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-sm text-gray-500">Redline</span>
-              <span className="text-sm text-red-400">
-                {vehicle.engine.redline.toLocaleString()} RPM
+            <div className="flex justify-between items-center">
+              <span className="text-sm text-gray-500 font-light">Redline</span>
+              <span className="text-sm font-mono text-red-400">
+                {vehicle.engine.redline.toLocaleString()} <span className="text-xs text-gray-500">RPM</span>
               </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-sm text-gray-500">Idle RPM</span>
-              <span className="text-sm text-white">
-                {vehicle.engine.idleRpm.toLocaleString()} RPM
+            <div className="flex justify-between items-center">
+              <span className="text-sm text-gray-500 font-light">Idle RPM</span>
+              <span className="text-sm font-mono text-white">
+                {vehicle.engine.idleRpm.toLocaleString()} <span className="text-xs text-gray-500">RPM</span>
               </span>
             </div>
           </div>

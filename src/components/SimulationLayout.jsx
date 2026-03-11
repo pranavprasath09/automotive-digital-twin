@@ -54,20 +54,20 @@ export function SimulationLayout({ vehicle, onBack }) {
   return (
     <div className="h-screen w-screen bg-[#0a0a0f] flex overflow-hidden">
       {/* Sidebar */}
-      <aside className="w-20 bg-[#0d0d14] border-r border-white/5 flex flex-col">
+      <aside className="w-24 bg-[#0c0c12] border-r border-white/[0.06] flex flex-col">
         {/* Back button */}
-        <div className="p-4">
+        <div className="p-5">
           <button
             onClick={onBack}
-            className="w-12 h-12 rounded-xl bg-white/5 hover:bg-white/10 transition-colors flex items-center justify-center"
+            className="w-14 h-14 rounded-2xl bg-white/[0.03] border border-white/[0.08] hover:bg-white/[0.06] hover:border-white/[0.15] transition-all duration-300 flex items-center justify-center group"
           >
-            <ArrowLeft className="w-5 h-5 text-gray-400" />
+            <ArrowLeft className="w-5 h-5 text-gray-500 group-hover:text-white transition-colors" />
           </button>
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 py-4">
-          <ul className="space-y-2 px-4">
+        <nav className="flex-1 py-6">
+          <ul className="space-y-3 px-5">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const isActive = activePage === item.id;
@@ -76,31 +76,47 @@ export function SimulationLayout({ vehicle, onBack }) {
                 <li key={item.id}>
                   <button
                     onClick={() => setActivePage(item.id)}
-                    className="w-12 h-12 rounded-xl flex items-center justify-center transition-all relative group"
+                    className="w-14 h-14 rounded-2xl flex items-center justify-center transition-all duration-300 relative group border"
                     style={{
                       backgroundColor: isActive
-                        ? `rgba(${accentRgb}, 0.15)`
-                        : 'transparent',
+                        ? `rgba(${accentRgb}, 0.12)`
+                        : 'rgba(255,255,255,0.02)',
+                      borderColor: isActive
+                        ? `rgba(${accentRgb}, 0.3)`
+                        : 'rgba(255,255,255,0.05)',
+                      boxShadow: isActive
+                        ? `0 0 20px rgba(${accentRgb}, 0.15)`
+                        : 'none',
                     }}
                   >
                     <Icon
                       className="w-5 h-5 transition-colors"
                       style={{
-                        color: isActive ? accentColor : 'rgba(255,255,255,0.4)',
+                        color: isActive ? accentColor : 'rgba(255,255,255,0.35)',
                       }}
                     />
 
                     {/* Active indicator */}
                     {isActive && (
                       <div
-                        className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 rounded-r-full"
-                        style={{ backgroundColor: accentColor }}
+                        className="absolute -left-5 top-1/2 -translate-y-1/2 w-1.5 h-8 rounded-r-full"
+                        style={{
+                          backgroundColor: accentColor,
+                          boxShadow: `0 0 10px ${accentColor}`,
+                        }}
                       />
                     )}
 
                     {/* Tooltip */}
-                    <div className="absolute left-full ml-3 px-3 py-1.5 bg-[#1a1a24] rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-50">
-                      <span className="text-sm text-white">{item.label}</span>
+                    <div
+                      className="absolute left-full ml-4 px-4 py-2.5 rounded-xl opacity-0 group-hover:opacity-100 transition-all duration-300 pointer-events-none whitespace-nowrap z-50 border"
+                      style={{
+                        backgroundColor: 'rgba(15,15,20,0.95)',
+                        borderColor: 'rgba(255,255,255,0.1)',
+                        boxShadow: '0 4px 20px rgba(0,0,0,0.5)',
+                      }}
+                    >
+                      <span className="text-sm font-light text-white">{item.label}</span>
                     </div>
                   </button>
                 </li>
@@ -110,25 +126,27 @@ export function SimulationLayout({ vehicle, onBack }) {
         </nav>
 
         {/* Simulation controls */}
-        <div className="p-4 space-y-2">
+        <div className="p-5 space-y-3">
           <button
             onClick={simulation.reset}
-            className="w-12 h-12 rounded-xl bg-white/5 hover:bg-white/10 transition-colors flex items-center justify-center"
+            className="w-14 h-14 rounded-2xl bg-white/[0.03] border border-white/[0.08] hover:bg-white/[0.06] hover:border-white/[0.15] transition-all duration-300 flex items-center justify-center group"
           >
-            <RotateCcw className="w-4 h-4 text-gray-400" />
+            <RotateCcw className="w-5 h-5 text-gray-500 group-hover:text-white transition-colors" />
           </button>
 
           <button
             onClick={simulation.toggleRunning}
-            className="w-12 h-12 rounded-xl flex items-center justify-center transition-colors"
+            className="w-14 h-14 rounded-2xl flex items-center justify-center transition-all duration-300 border"
             style={{
-              backgroundColor: `rgba(${accentRgb}, 0.2)`,
+              backgroundColor: `rgba(${accentRgb}, 0.15)`,
+              borderColor: `rgba(${accentRgb}, 0.3)`,
+              boxShadow: `0 0 20px rgba(${accentRgb}, 0.2)`,
             }}
           >
             {simulation.isRunning ? (
-              <Pause className="w-4 h-4" style={{ color: accentColor }} />
+              <Pause className="w-5 h-5" style={{ color: accentColor }} />
             ) : (
-              <Play className="w-4 h-4" style={{ color: accentColor }} />
+              <Play className="w-5 h-5 ml-0.5" style={{ color: accentColor }} />
             )}
           </button>
         </div>
@@ -137,57 +155,92 @@ export function SimulationLayout({ vehicle, onBack }) {
       {/* Main content */}
       <main className="flex-1 flex flex-col overflow-hidden">
         {/* Top header */}
-        <header className="h-14 bg-[#0d0d14] border-b border-white/5 flex items-center justify-between px-6">
-          <div className="flex items-center gap-4">
-            <h1 className="text-lg font-bold text-white">{vehicle.name}</h1>
-            <span className="text-xs text-gray-500 uppercase tracking-wider">
-              {NAV_ITEMS.find((n) => n.id === activePage)?.label}
-            </span>
+        <header
+          className="h-16 border-b flex items-center justify-between px-8"
+          style={{
+            backgroundColor: 'rgba(12,12,18,0.8)',
+            borderColor: 'rgba(255,255,255,0.06)',
+          }}
+        >
+          <div className="flex items-center gap-6">
+            <h1 className="text-xl font-light text-white tracking-wide">{vehicle.name}</h1>
+            <div
+              className="px-4 py-1.5 rounded-full"
+              style={{ backgroundColor: `rgba(${accentRgb}, 0.1)` }}
+            >
+              <span
+                className="text-xs font-light uppercase tracking-widest"
+                style={{ color: accentColor }}
+              >
+                {NAV_ITEMS.find((n) => n.id === activePage)?.label}
+              </span>
+            </div>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-6">
             {/* Throttle quick display */}
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-500">THR</span>
-              <div className="w-24 h-2 bg-white/5 rounded-full overflow-hidden">
+            <div
+              className="flex items-center gap-4 px-5 py-3 rounded-2xl border"
+              style={{
+                backgroundColor: 'rgba(255,255,255,0.02)',
+                borderColor: 'rgba(255,255,255,0.06)',
+              }}
+            >
+              <span className="text-xs text-gray-500 font-light tracking-wider">THR</span>
+              <div className="w-32 h-1.5 bg-white/[0.08] rounded-full overflow-hidden">
                 <div
-                  className="h-full rounded-full transition-all duration-75"
+                  className="h-full rounded-full transition-all duration-100"
                   style={{
                     width: `${simulation.state.throttle}%`,
                     backgroundColor: accentColor,
+                    boxShadow: `0 0 10px ${accentColor}`,
                   }}
                 />
               </div>
-              <span className="text-xs text-white tabular-nums w-8">
+              <span
+                className="text-sm font-mono tabular-nums w-10"
+                style={{ color: accentColor }}
+              >
                 {simulation.state.throttle}%
               </span>
             </div>
 
             {/* RPM display */}
             <div
-              className="px-3 py-1.5 rounded-lg flex items-center gap-2"
-              style={{ backgroundColor: `rgba(${accentRgb}, 0.1)` }}
+              className="px-5 py-3 rounded-2xl flex items-center gap-3 border"
+              style={{
+                backgroundColor: `rgba(${accentRgb}, 0.08)`,
+                borderColor: `rgba(${accentRgb}, 0.2)`,
+              }}
             >
               <div
-                className={`w-2 h-2 rounded-full ${simulation.isRunning ? 'animate-pulse' : ''}`}
+                className={`w-2.5 h-2.5 rounded-full ${simulation.isRunning ? 'animate-pulse' : ''}`}
                 style={{
                   backgroundColor: simulation.isRunning ? '#22c55e' : '#ff3333',
+                  boxShadow: simulation.isRunning ? '0 0 10px #22c55e' : '0 0 10px #ff3333',
                 }}
               />
-              <span className="text-sm font-mono text-white">
-                {Math.round(simulation.state.rpm).toLocaleString()} RPM
+              <span className="text-base font-mono text-white tracking-wide">
+                {Math.round(simulation.state.rpm).toLocaleString()}
               </span>
+              <span className="text-xs text-gray-500 font-light">RPM</span>
             </div>
 
             {/* Gear display */}
             <div
-              className="w-10 h-10 rounded-lg flex items-center justify-center text-xl font-bold"
+              className="w-14 h-14 rounded-2xl flex items-center justify-center border"
               style={{
-                backgroundColor: `rgba(${accentRgb}, 0.15)`,
-                color: accentColor,
+                backgroundColor: `rgba(${accentRgb}, 0.12)`,
+                borderColor: `rgba(${accentRgb}, 0.3)`,
+                boxShadow: `0 0 20px rgba(${accentRgb}, 0.15)`,
               }}
             >
-              {simulation.state.gear}
+              <span
+                className="text-2xl font-mono"
+                style={{ color: accentColor }}
+              >
+                {simulation.state.gear}
+              </span>
             </div>
           </div>
         </header>

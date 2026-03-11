@@ -80,11 +80,11 @@ function App() {
       {/* Main content */}
       <main className="relative z-10 flex-1 flex flex-col px-12 pb-10">
         {/* Title */}
-        <div className="text-center py-10">
-          <h2 className="text-6xl font-light text-white mb-5 tracking-tight">
+        <div className="text-center py-8 flex flex-col items-center justify-center">
+          <h2 className="text-6xl font-light text-white mb-6 tracking-tight">
             Select Your Vehicle
           </h2>
-          <p className="text-xl text-gray-500 font-light max-w-2xl mx-auto leading-relaxed">
+          <p className="text-xl text-gray-500 font-light max-w-3xl leading-relaxed text-center">
             Experience real-time powertrain, transmission, and suspension physics simulation
           </p>
         </div>

@@ -25,6 +25,7 @@ export const bmwM5 = {
   },
   drivetrain: 'RWD',
   weight: 1870,
+  maxSpeed: 305, // km/h (190 mph) - with M Driver's Package
   wheelRadius: 0.33, // meters
   dragCoefficient: 0.33,
   frontalArea: 2.21,

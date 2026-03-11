@@ -31,6 +31,7 @@ export const porsche918 = {
   },
   drivetrain: 'AWD',
   weight: 1675,
+  maxSpeed: 345, // km/h (214 mph)
   wheelRadius: 0.34, // meters
   dragCoefficient: 0.31,
   frontalArea: 1.98,

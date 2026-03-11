@@ -17,7 +17,7 @@ export function VehicleCard({ vehicle, accent, onSelect }) {
 
       {/* Card */}
       <div
-        className="relative h-full bg-[#0d0d14] border-2 rounded-3xl p-12 transition-all duration-500 overflow-hidden flex flex-col"
+        className="relative h-full bg-[#0d0d14] border-2 rounded-3xl p-14 transition-all duration-500 overflow-hidden flex flex-col"
         style={{
           borderColor: `rgba(${accentColorRgb}, 0.3)`,
         }}
@@ -56,62 +56,62 @@ export function VehicleCard({ vehicle, accent, onSelect }) {
           </div>
 
           {/* Stats section - centered */}
-          <div className="py-12">
+          <div className="py-10">
             {/* Primary stats */}
-            <div className="grid grid-cols-2 gap-16 mb-12">
+            <div className="grid grid-cols-2 gap-12 mb-10">
               {/* Horsepower */}
               <div>
                 <p
-                  className="text-7xl font-light tracking-tight"
+                  className="text-6xl font-light tracking-tight"
                   style={{ color: accentColor }}
                 >
                   {vehicle.engine.maxHorsepower}
                 </p>
-                <p className="text-base text-gray-500 mt-3 font-light tracking-widest uppercase">
+                <p className="text-sm text-gray-500 mt-3 font-light tracking-widest uppercase">
                   Horsepower
                 </p>
               </div>
 
               {/* Torque */}
               <div>
-                <p className="text-7xl font-light tracking-tight text-white">
+                <p className="text-6xl font-light tracking-tight text-white">
                   {vehicle.engine.maxTorque}
                 </p>
-                <p className="text-base text-gray-500 mt-3 font-light tracking-widest uppercase">
+                <p className="text-sm text-gray-500 mt-3 font-light tracking-widest uppercase">
                   Nm Torque
                 </p>
               </div>
             </div>
 
             {/* Secondary stats */}
-            <div className="grid grid-cols-3 gap-8">
+            <div className="grid grid-cols-3 gap-6">
               <div
-                className="p-6 rounded-2xl"
+                className="p-5 rounded-2xl"
                 style={{ backgroundColor: `rgba(${accentColorRgb}, 0.06)` }}
               >
-                <Cog className="w-5 h-5 mb-4 opacity-60" style={{ color: accentColor }} />
-                <p className="text-2xl font-light text-white">{vehicle.transmission.gears}-Speed</p>
-                <p className="text-sm text-gray-600 mt-2 font-light">
+                <Cog className="w-5 h-5 mb-3 opacity-60" style={{ color: accentColor }} />
+                <p className="text-xl font-light text-white">{vehicle.transmission.gears}-Speed</p>
+                <p className="text-xs text-gray-600 mt-2 font-light">
                   {vehicle.transmission.type.includes('PDK') ? 'PDK' : 'DCT'}
                 </p>
               </div>
 
               <div
-                className="p-6 rounded-2xl"
+                className="p-5 rounded-2xl"
                 style={{ backgroundColor: `rgba(${accentColorRgb}, 0.06)` }}
               >
-                <Gauge className="w-5 h-5 mb-4 opacity-60" style={{ color: accentColor }} />
-                <p className="text-2xl font-light text-white">{(vehicle.engine.redline / 1000).toFixed(1)}k</p>
-                <p className="text-sm text-gray-600 mt-2 font-light">Redline</p>
+                <Gauge className="w-5 h-5 mb-3 opacity-60" style={{ color: accentColor }} />
+                <p className="text-xl font-light text-white">{(vehicle.engine.redline / 1000).toFixed(1)}k</p>
+                <p className="text-xs text-gray-600 mt-2 font-light">Redline</p>
               </div>
 
               <div
-                className="p-6 rounded-2xl"
+                className="p-5 rounded-2xl"
                 style={{ backgroundColor: `rgba(${accentColorRgb}, 0.06)` }}
               >
-                <Zap className="w-5 h-5 mb-4 opacity-60" style={{ color: accentColor }} />
-                <p className="text-2xl font-light text-white">{vehicle.weight}</p>
-                <p className="text-sm text-gray-600 mt-2 font-light">kg</p>
+                <Zap className="w-5 h-5 mb-3 opacity-60" style={{ color: accentColor }} />
+                <p className="text-xl font-light text-white">{vehicle.weight}</p>
+                <p className="text-xs text-gray-600 mt-2 font-light">kg</p>
               </div>
             </div>
           </div>

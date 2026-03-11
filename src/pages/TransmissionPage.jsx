@@ -111,20 +111,29 @@ export function TransmissionPage({ vehicle, simulation, accentColor, accentRgb }
   };
 
   return (
-    <div className="h-full p-6 flex gap-6">
+    <div className="h-full p-8 flex gap-8">
       {/* Left - Gearbox visualization */}
-      <div className="flex-1 flex flex-col gap-4">
-        <div className="flex-1 bg-[#12121a] rounded-xl p-6 border border-white/5 flex flex-col">
-          <div className="flex items-center gap-3 mb-6">
+      <div className="flex-1 flex flex-col gap-6">
+        <div
+          className="flex-1 rounded-2xl p-8 border flex flex-col"
+          style={{
+            backgroundColor: 'rgba(255,255,255,0.02)',
+            borderColor: 'rgba(255,255,255,0.06)',
+          }}
+        >
+          <div className="flex items-center gap-4 mb-8">
             <div
-              className="p-2 rounded-lg"
-              style={{ backgroundColor: `rgba(${accentRgb}, 0.15)` }}
+              className="p-3 rounded-xl border"
+              style={{
+                backgroundColor: `rgba(${accentRgb}, 0.1)`,
+                borderColor: `rgba(${accentRgb}, 0.2)`,
+              }}
             >
               <Settings className="w-5 h-5" style={{ color: accentColor }} />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-white">Transmission</h2>
-              <p className="text-xs text-gray-500">{vehicle.transmission.type}</p>
+              <h2 className="text-xl font-light text-white tracking-wide">Transmission</h2>
+              <p className="text-sm text-gray-500 font-light mt-1">{vehicle.transmission.type}</p>
             </div>
           </div>
 
@@ -141,30 +150,30 @@ export function TransmissionPage({ vehicle, simulation, accentColor, accentRgb }
           </div>
 
           {/* Current gear display */}
-          <div className="flex items-center justify-center gap-8 mt-6">
+          <div className="flex items-center justify-center gap-12 mt-8">
             <div className="text-center">
-              <div className="text-xs text-gray-500 mb-2">CURRENT GEAR</div>
+              <div className="text-xs text-gray-500 uppercase tracking-widest font-light mb-3">Current Gear</div>
               <div
-                className="text-6xl font-bold"
+                className="text-7xl font-mono font-light"
                 style={{
                   color: accentColor,
-                  textShadow: `0 0 30px rgba(${accentRgb}, 0.5)`,
+                  textShadow: `0 0 40px rgba(${accentRgb}, 0.5)`,
                 }}
               >
                 {state.gear}
               </div>
             </div>
-            <div className="h-20 w-px bg-white/10" />
+            <div className="h-24 w-px bg-white/[0.08]" />
             <div className="text-center">
-              <div className="text-xs text-gray-500 mb-2">GEAR RATIO</div>
-              <div className="text-4xl font-bold text-white">
+              <div className="text-xs text-gray-500 uppercase tracking-widest font-light mb-3">Gear Ratio</div>
+              <div className="text-5xl font-mono font-light text-white">
                 {vehicle.transmission.ratios[state.gear - 1].toFixed(2)}
               </div>
             </div>
-            <div className="h-20 w-px bg-white/10" />
+            <div className="h-24 w-px bg-white/[0.08]" />
             <div className="text-center">
-              <div className="text-xs text-gray-500 mb-2">FINAL DRIVE</div>
-              <div className="text-4xl font-bold text-white">
+              <div className="text-xs text-gray-500 uppercase tracking-widest font-light mb-3">Final Drive</div>
+              <div className="text-5xl font-mono font-light text-white">
                 {vehicle.transmission.finalDrive.toFixed(2)}
               </div>
             </div>
@@ -180,14 +189,20 @@ export function TransmissionPage({ vehicle, simulation, accentColor, accentRgb }
       </div>
 
       {/* Right - Gear ratios and shift info */}
-      <div className="w-80 flex flex-col gap-4">
+      <div className="w-[360px] flex flex-col gap-6">
         {/* Shift indicator */}
-        <div className="bg-[#12121a] rounded-xl p-4 border border-white/5">
-          <div className="text-xs text-gray-400 uppercase tracking-wider mb-4">
+        <div
+          className="rounded-2xl p-6 border"
+          style={{
+            backgroundColor: 'rgba(255,255,255,0.02)',
+            borderColor: 'rgba(255,255,255,0.06)',
+          }}
+        >
+          <div className="text-xs text-gray-500 uppercase tracking-widest font-light mb-5">
             Shift Indicator
           </div>
 
-          <div className="relative h-8 bg-white/5 rounded-full overflow-hidden mb-4">
+          <div className="relative h-3 bg-white/[0.06] rounded-full overflow-hidden mb-5">
             <div
               className="absolute inset-y-0 left-0 rounded-full transition-all duration-100"
               style={{
@@ -196,37 +211,44 @@ export function TransmissionPage({ vehicle, simulation, accentColor, accentRgb }
                   state.rpm > vehicle.engine.redline * 0.9
                     ? 'linear-gradient(90deg, #ff6b00, #ff3333)'
                     : `linear-gradient(90deg, ${accentColor}, ${accentColor})`,
+                boxShadow: `0 0 10px ${state.rpm > vehicle.engine.redline * 0.9 ? '#ff6b00' : accentColor}`,
               }}
             />
             {/* Shift point marker */}
             <div
-              className="absolute top-0 bottom-0 w-1 bg-green-400"
-              style={{ left: '85%' }}
+              className="absolute top-0 bottom-0 w-0.5 bg-green-400"
+              style={{ left: '85%', boxShadow: '0 0 8px #22c55e' }}
             />
           </div>
 
           {state.rpm > vehicle.engine.redline * 0.9 && state.gear < vehicle.transmission.gears && (
-            <div className="flex items-center justify-center gap-2 p-3 rounded-lg bg-green-500/20 animate-pulse">
+            <div className="flex items-center justify-center gap-3 p-4 rounded-xl bg-green-500/10 border border-green-500/20 animate-pulse">
               <ArrowUp className="w-5 h-5 text-green-400" />
-              <span className="text-green-400 font-bold">UPSHIFT</span>
+              <span className="text-green-400 font-light tracking-wide">UPSHIFT</span>
             </div>
           )}
 
           {state.rpm < vehicle.engine.idleRpm * 1.5 && state.gear > 1 && state.throttle < 20 && (
-            <div className="flex items-center justify-center gap-2 p-3 rounded-lg bg-orange-500/20">
+            <div className="flex items-center justify-center gap-3 p-4 rounded-xl bg-orange-500/10 border border-orange-500/20">
               <ArrowDown className="w-5 h-5 text-orange-400" />
-              <span className="text-orange-400 font-bold">DOWNSHIFT</span>
+              <span className="text-orange-400 font-light tracking-wide">DOWNSHIFT</span>
             </div>
           )}
         </div>
 
         {/* Gear ratios */}
-        <div className="flex-1 bg-[#12121a] rounded-xl p-4 border border-white/5">
-          <div className="text-xs text-gray-400 uppercase tracking-wider mb-4">
+        <div
+          className="flex-1 rounded-2xl p-6 border"
+          style={{
+            backgroundColor: 'rgba(255,255,255,0.02)',
+            borderColor: 'rgba(255,255,255,0.06)',
+          }}
+        >
+          <div className="text-xs text-gray-500 uppercase tracking-widest font-light mb-5">
             Gear Ratios
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-3">
             {vehicle.transmission.ratios.map((ratio, index) => {
               const gear = index + 1;
               const isActive = gear === state.gear;
@@ -234,33 +256,33 @@ export function TransmissionPage({ vehicle, simulation, accentColor, accentRgb }
               return (
                 <div
                   key={gear}
-                  className="flex items-center justify-between p-3 rounded-lg transition-all"
+                  className="flex items-center justify-between p-4 rounded-xl transition-all duration-200"
                   style={{
                     backgroundColor: isActive
-                      ? `rgba(${accentRgb}, 0.15)`
+                      ? `rgba(${accentRgb}, 0.12)`
                       : 'rgba(255,255,255,0.02)',
-                    border: isActive
-                      ? `1px solid rgba(${accentRgb}, 0.3)`
-                      : '1px solid transparent',
+                    border: `1px solid ${isActive ? `rgba(${accentRgb}, 0.25)` : 'rgba(255,255,255,0.04)'}`,
+                    boxShadow: isActive ? `0 0 20px rgba(${accentRgb}, 0.1)` : 'none',
                   }}
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-4">
                     <div
-                      className="w-8 h-8 rounded-lg flex items-center justify-center font-bold"
+                      className="w-10 h-10 rounded-xl flex items-center justify-center font-mono font-light transition-all"
                       style={{
                         backgroundColor: isActive
                           ? accentColor
-                          : 'rgba(255,255,255,0.1)',
-                        color: isActive ? '#0a0a0f' : 'rgba(255,255,255,0.5)',
+                          : 'rgba(255,255,255,0.06)',
+                        color: isActive ? '#0a0a0f' : 'rgba(255,255,255,0.4)',
+                        boxShadow: isActive ? `0 0 15px ${accentColor}` : 'none',
                       }}
                     >
                       {gear}
                     </div>
-                    <span className="text-sm text-gray-400">Gear {gear}</span>
+                    <span className="text-sm text-gray-500 font-light">Gear {gear}</span>
                   </div>
                   <span
-                    className="text-lg font-mono"
-                    style={{ color: isActive ? accentColor : 'white' }}
+                    className="text-lg font-mono font-light"
+                    style={{ color: isActive ? accentColor : 'rgba(255,255,255,0.8)' }}
                   >
                     {ratio.toFixed(2)}
                   </span>
@@ -269,10 +291,10 @@ export function TransmissionPage({ vehicle, simulation, accentColor, accentRgb }
             })}
           </div>
 
-          <div className="mt-4 pt-4 border-t border-white/5">
+          <div className="mt-5 pt-5 border-t border-white/[0.06]">
             <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-400">Final Drive</span>
-              <span className="text-lg font-mono text-white">
+              <span className="text-sm text-gray-500 font-light">Final Drive</span>
+              <span className="text-lg font-mono font-light text-white">
                 {vehicle.transmission.finalDrive.toFixed(2)}
               </span>
             </div>
@@ -280,15 +302,24 @@ export function TransmissionPage({ vehicle, simulation, accentColor, accentRgb }
         </div>
 
         {/* Output speed */}
-        <div className="bg-[#12121a] rounded-xl p-4 border border-white/5">
-          <div className="text-xs text-gray-400 uppercase tracking-wider mb-2">
+        <div
+          className="rounded-2xl p-6 border"
+          style={{
+            backgroundColor: `rgba(${accentRgb}, 0.06)`,
+            borderColor: `rgba(${accentRgb}, 0.15)`,
+          }}
+        >
+          <div className="text-xs text-gray-500 uppercase tracking-widest font-light mb-3">
             Output Speed
           </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-4xl font-bold" style={{ color: accentColor }}>
+          <div className="flex items-baseline gap-3">
+            <span
+              className="text-5xl font-mono font-light"
+              style={{ color: accentColor, textShadow: `0 0 25px rgba(${accentRgb}, 0.4)` }}
+            >
               {Math.round(state.speed)}
             </span>
-            <span className="text-lg text-gray-500">km/h</span>
+            <span className="text-lg text-gray-500 font-light">km/h</span>
           </div>
         </div>
       </div>

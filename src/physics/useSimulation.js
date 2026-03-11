@@ -87,6 +87,9 @@ export function useSimulation(vehicle) {
       let baseTorque = vehicle.engine.maxTorque * torqueMultiplier * (prev.throttle / 100);
       let baseHp = vehicle.engine.maxHorsepower * hpMultiplier * (prev.throttle / 100);
 
+      // Get max speed for this vehicle (based on real specs)
+      const maxSpeed = vehicle.maxSpeed || 340; // Default to 340 km/h if not specified
+
       // Vehicle-specific calculations
       let electricPower = 0;
       let turboBoost = prev.turboBoost;
@@ -135,8 +138,13 @@ export function useSimulation(vehicle) {
         newRpm = newRpm * 1.4; // Raise RPM on downshift
       }
 
-      // Calculate speed
-      const newSpeed = calculateWheelSpeed(newRpm, newGear);
+      // Calculate speed (capped at max speed)
+      const calculatedSpeed = calculateWheelSpeed(newRpm, newGear);
+      const newSpeed = Math.min(calculatedSpeed, maxSpeed);
+
+      // Cap HP and torque to max values (boosted values shouldn't exceed realistic limits)
+      const cappedTorque = Math.min(baseTorque, vehicle.engine.maxTorque * 1.1); // Allow 10% over for boost
+      const cappedHp = Math.min(baseHp, vehicle.engine.maxHorsepower); // Never exceed max HP
 
       // Traction calculation
       const maxTraction = vehicle.drivetrain === 'AWD' ? 100 : 85;
@@ -148,8 +156,8 @@ export function useSimulation(vehicle) {
         gear: newGear,
         speed: Math.max(0, newSpeed),
         throttle: prev.throttle,
-        torque: baseTorque,
-        horsepower: baseHp,
+        torque: cappedTorque,
+        horsepower: cappedHp,
         traction,
         batteryCharge,
         electricPower,

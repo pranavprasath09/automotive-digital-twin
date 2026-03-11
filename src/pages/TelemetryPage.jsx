@@ -22,22 +22,28 @@ import {
 
 function LiveGraph({ data, dataKey, color, label, unit, maxValue }) {
   return (
-    <div className="bg-[#12121a] rounded-xl p-4 border border-white/5 h-full">
-      <div className="flex items-center justify-between mb-3">
-        <span className="text-xs text-gray-400 uppercase tracking-wider">{label}</span>
+    <div
+      className="rounded-2xl p-5 border h-full"
+      style={{
+        backgroundColor: 'rgba(255,255,255,0.02)',
+        borderColor: 'rgba(255,255,255,0.06)',
+      }}
+    >
+      <div className="flex items-center justify-between mb-4">
+        <span className="text-xs text-gray-500 uppercase tracking-widest font-light">{label}</span>
         <div className="flex items-center gap-2">
-          <span className="text-lg font-bold" style={{ color }}>
+          <span className="text-lg font-mono font-light" style={{ color }}>
             {data.length > 0 ? data[data.length - 1]?.[dataKey]?.toFixed(0) : 0}
           </span>
-          <span className="text-xs text-gray-500">{unit}</span>
+          <span className="text-xs text-gray-500 font-light">{unit}</span>
         </div>
       </div>
-      <div className="h-24">
+      <div className="h-28">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={data} margin={{ top: 5, right: 5, left: 5, bottom: 5 }}>
             <defs>
               <linearGradient id={`grad-${dataKey}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor={color} stopOpacity={0.3} />
+                <stop offset="5%" stopColor={color} stopOpacity={0.25} />
                 <stop offset="95%" stopColor={color} stopOpacity={0} />
               </linearGradient>
             </defs>
@@ -49,6 +55,7 @@ function LiveGraph({ data, dataKey, color, label, unit, maxValue }) {
               fill={`url(#grad-${dataKey})`}
               strokeWidth={2}
               isAnimationActive={false}
+              style={{ filter: `drop-shadow(0 0 4px ${color})` }}
             />
           </AreaChart>
         </ResponsiveContainer>
@@ -59,14 +66,14 @@ function LiveGraph({ data, dataKey, color, label, unit, maxValue }) {
 
 function DataRow({ icon: Icon, label, value, unit, color }) {
   return (
-    <div className="flex items-center justify-between py-2 border-b border-white/5">
-      <div className="flex items-center gap-2">
-        <Icon className="w-4 h-4" style={{ color: color || 'rgba(255,255,255,0.4)' }} />
-        <span className="text-sm text-gray-400">{label}</span>
+    <div className="flex items-center justify-between py-3 border-b border-white/[0.04]">
+      <div className="flex items-center gap-3">
+        <Icon className="w-4 h-4" style={{ color: color || 'rgba(255,255,255,0.3)' }} />
+        <span className="text-sm text-gray-500 font-light">{label}</span>
       </div>
-      <div className="flex items-center gap-1">
-        <span className="text-sm font-mono text-white">{value}</span>
-        <span className="text-xs text-gray-500">{unit}</span>
+      <div className="flex items-center gap-2">
+        <span className="text-sm font-mono font-light text-white">{value}</span>
+        <span className="text-xs text-gray-600 font-light">{unit}</span>
       </div>
     </div>
   );
@@ -103,10 +110,10 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
   const acceleration = ((state.throttle / 100) * 9.81).toFixed(2);
 
   return (
-    <div className="h-full p-6 flex gap-6">
+    <div className="h-full p-8 flex gap-8">
       {/* Left - Live graphs */}
-      <div className="flex-1 flex flex-col gap-4">
-        <div className="grid grid-cols-2 gap-4 flex-1">
+      <div className="flex-1 flex flex-col gap-6">
+        <div className="grid grid-cols-2 gap-5 flex-1">
           <LiveGraph
             data={history}
             dataKey="rpm"
@@ -142,20 +149,29 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
         </div>
 
         {/* Combined performance chart */}
-        <div className="bg-[#12121a] rounded-xl p-4 border border-white/5 h-48">
-          <div className="flex items-center gap-3 mb-4">
+        <div
+          className="rounded-2xl p-6 border h-52"
+          style={{
+            backgroundColor: 'rgba(255,255,255,0.02)',
+            borderColor: 'rgba(255,255,255,0.06)',
+          }}
+        >
+          <div className="flex items-center gap-4 mb-5">
             <div
-              className="p-2 rounded-lg"
-              style={{ backgroundColor: `rgba(${accentRgb}, 0.15)` }}
+              className="p-2.5 rounded-xl border"
+              style={{
+                backgroundColor: `rgba(${accentRgb}, 0.1)`,
+                borderColor: `rgba(${accentRgb}, 0.2)`,
+              }}
             >
               <TrendingUp className="w-4 h-4" style={{ color: accentColor }} />
             </div>
-            <span className="text-sm font-medium text-white">Performance History</span>
+            <span className="text-sm font-light text-white tracking-wide">Performance History</span>
           </div>
-          <div className="h-28">
+          <div className="h-32">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={history} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
                 <XAxis hide />
                 <YAxis yAxisId="rpm" domain={[0, vehicle.engine.redline]} hide />
                 <YAxis yAxisId="speed" domain={[0, 350]} hide />
@@ -167,6 +183,7 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
                   strokeWidth={2}
                   dot={false}
                   isAnimationActive={false}
+                  style={{ filter: `drop-shadow(0 0 4px ${accentColor})` }}
                 />
                 <Line
                   yAxisId="speed"
@@ -176,6 +193,7 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
                   strokeWidth={2}
                   dot={false}
                   isAnimationActive={false}
+                  style={{ filter: 'drop-shadow(0 0 4px #22c55e)' }}
                 />
               </LineChart>
             </ResponsiveContainer>
@@ -190,67 +208,81 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
       </div>
 
       {/* Center - Primary metrics */}
-      <div className="w-72 flex flex-col gap-4">
+      <div className="w-80 flex flex-col gap-6">
         {/* Big numbers */}
-        <div className="bg-[#12121a] rounded-xl p-6 border border-white/5">
-          <div className="grid grid-cols-2 gap-4">
+        <div
+          className="rounded-2xl p-8 border"
+          style={{
+            backgroundColor: 'rgba(255,255,255,0.02)',
+            borderColor: 'rgba(255,255,255,0.06)',
+          }}
+        >
+          <div className="grid grid-cols-2 gap-6">
             <div className="text-center">
               <div
-                className="text-4xl font-bold tabular-nums"
-                style={{ color: accentColor }}
+                className="text-4xl font-mono font-light tabular-nums"
+                style={{ color: accentColor, textShadow: `0 0 20px rgba(${accentRgb}, 0.4)` }}
               >
                 {Math.round(state.rpm).toLocaleString()}
               </div>
-              <div className="text-xs text-gray-500 mt-1">RPM</div>
+              <div className="text-xs text-gray-500 font-light mt-2 tracking-wide">RPM</div>
             </div>
             <div className="text-center">
-              <div className="text-4xl font-bold tabular-nums text-green-400">
+              <div className="text-4xl font-mono font-light tabular-nums text-green-400" style={{ textShadow: '0 0 20px rgba(34,197,94,0.4)' }}>
                 {Math.round(state.speed)}
               </div>
-              <div className="text-xs text-gray-500 mt-1">km/h</div>
+              <div className="text-xs text-gray-500 font-light mt-2 tracking-wide">km/h</div>
             </div>
           </div>
         </div>
 
         {/* Power metrics */}
-        <div className="bg-[#12121a] rounded-xl p-4 border border-white/5">
-          <div className="flex items-center gap-2 mb-4">
-            <Zap className="w-4 h-4" style={{ color: accentColor }} />
-            <span className="text-xs text-gray-400 uppercase tracking-wider">
+        <div
+          className="rounded-2xl p-6 border"
+          style={{
+            backgroundColor: 'rgba(255,255,255,0.02)',
+            borderColor: 'rgba(255,255,255,0.06)',
+          }}
+        >
+          <div className="flex items-center gap-3 mb-5">
+            <Zap className="w-4 h-4" style={{ color: accentColor, opacity: 0.7 }} />
+            <span className="text-xs text-gray-500 uppercase tracking-widest font-light">
               Power Output
             </span>
           </div>
-          <div className="space-y-4">
+          <div className="space-y-5">
             <div>
-              <div className="flex justify-between mb-1">
-                <span className="text-sm text-gray-500">Horsepower</span>
-                <span className="text-sm font-mono text-orange-400">
+              <div className="flex justify-between mb-2">
+                <span className="text-sm text-gray-500 font-light">Horsepower</span>
+                <span className="text-sm font-mono font-light text-orange-400">
                   {Math.round(state.horsepower)} HP
                 </span>
               </div>
-              <div className="h-2 bg-white/5 rounded-full overflow-hidden">
+              <div className="h-2 bg-white/[0.06] rounded-full overflow-hidden">
                 <div
                   className="h-full rounded-full transition-all duration-100"
                   style={{
                     width: `${(state.horsepower / vehicle.engine.maxHorsepower) * 100}%`,
                     backgroundColor: '#ff6b00',
+                    boxShadow: '0 0 10px #ff6b00',
                   }}
                 />
               </div>
             </div>
             <div>
-              <div className="flex justify-between mb-1">
-                <span className="text-sm text-gray-500">Torque</span>
-                <span className="text-sm font-mono" style={{ color: accentColor }}>
+              <div className="flex justify-between mb-2">
+                <span className="text-sm text-gray-500 font-light">Torque</span>
+                <span className="text-sm font-mono font-light" style={{ color: accentColor }}>
                   {Math.round(state.torque)} Nm
                 </span>
               </div>
-              <div className="h-2 bg-white/5 rounded-full overflow-hidden">
+              <div className="h-2 bg-white/[0.06] rounded-full overflow-hidden">
                 <div
                   className="h-full rounded-full transition-all duration-100"
                   style={{
                     width: `${(state.torque / vehicle.engine.maxTorque) * 100}%`,
                     backgroundColor: accentColor,
+                    boxShadow: `0 0 10px ${accentColor}`,
                   }}
                 />
               </div>
@@ -259,17 +291,26 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
         </div>
 
         {/* Gear info */}
-        <div className="bg-[#12121a] rounded-xl p-4 border border-white/5">
+        <div
+          className="rounded-2xl p-6 border"
+          style={{
+            backgroundColor: `rgba(${accentRgb}, 0.06)`,
+            borderColor: `rgba(${accentRgb}, 0.15)`,
+          }}
+        >
           <div className="flex items-center justify-between">
             <div>
-              <div className="text-xs text-gray-500 mb-1">Current Gear</div>
-              <div className="text-5xl font-bold" style={{ color: accentColor }}>
+              <div className="text-xs text-gray-500 font-light mb-2 tracking-wide">Current Gear</div>
+              <div
+                className="text-6xl font-mono font-light"
+                style={{ color: accentColor, textShadow: `0 0 25px rgba(${accentRgb}, 0.4)` }}
+              >
                 {state.gear}
               </div>
             </div>
             <div className="text-right">
-              <div className="text-xs text-gray-500 mb-1">Ratio</div>
-              <div className="text-2xl font-mono text-white">
+              <div className="text-xs text-gray-500 font-light mb-2 tracking-wide">Ratio</div>
+              <div className="text-3xl font-mono font-light text-white">
                 {vehicle.transmission.ratios[state.gear - 1].toFixed(2)}
               </div>
             </div>
@@ -277,11 +318,17 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
         </div>
 
         {/* Traction */}
-        <div className="bg-[#12121a] rounded-xl p-4 border border-white/5">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs text-gray-400 uppercase tracking-wider">Traction</span>
+        <div
+          className="rounded-2xl p-6 border"
+          style={{
+            backgroundColor: 'rgba(255,255,255,0.02)',
+            borderColor: 'rgba(255,255,255,0.06)',
+          }}
+        >
+          <div className="flex items-center justify-between mb-4">
+            <span className="text-xs text-gray-500 uppercase tracking-widest font-light">Traction</span>
             <span
-              className="text-sm font-bold"
+              className="text-sm font-mono font-light"
               style={{
                 color:
                   state.traction < 75
@@ -294,7 +341,7 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
               {state.traction.toFixed(1)}%
             </span>
           </div>
-          <div className="h-3 bg-white/5 rounded-full overflow-hidden">
+          <div className="h-2.5 bg-white/[0.06] rounded-full overflow-hidden">
             <div
               className="h-full rounded-full transition-all duration-150"
               style={{
@@ -305,6 +352,7 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
                     : state.traction < 90
                     ? '#ff6b00'
                     : '#22c55e',
+                boxShadow: `0 0 10px ${state.traction < 75 ? '#ff3333' : state.traction < 90 ? '#ff6b00' : '#22c55e'}`,
               }}
             />
           </div>
@@ -312,12 +360,18 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
       </div>
 
       {/* Right - All data feeds */}
-      <div className="w-80 flex flex-col gap-4">
+      <div className="w-[340px] flex flex-col gap-6">
         {/* Engine data */}
-        <div className="bg-[#12121a] rounded-xl p-4 border border-white/5">
-          <div className="flex items-center gap-2 mb-3">
-            <Gauge className="w-4 h-4" style={{ color: accentColor }} />
-            <span className="text-xs text-gray-400 uppercase tracking-wider">
+        <div
+          className="rounded-2xl p-6 border"
+          style={{
+            backgroundColor: 'rgba(255,255,255,0.02)',
+            borderColor: 'rgba(255,255,255,0.06)',
+          }}
+        >
+          <div className="flex items-center gap-3 mb-4">
+            <Gauge className="w-4 h-4" style={{ color: accentColor, opacity: 0.7 }} />
+            <span className="text-xs text-gray-500 uppercase tracking-widest font-light">
               Engine Data
             </span>
           </div>
@@ -353,10 +407,16 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
         </div>
 
         {/* Vehicle data */}
-        <div className="bg-[#12121a] rounded-xl p-4 border border-white/5">
-          <div className="flex items-center gap-2 mb-3">
-            <Radio className="w-4 h-4" style={{ color: accentColor }} />
-            <span className="text-xs text-gray-400 uppercase tracking-wider">
+        <div
+          className="rounded-2xl p-6 border"
+          style={{
+            backgroundColor: 'rgba(255,255,255,0.02)',
+            borderColor: 'rgba(255,255,255,0.06)',
+          }}
+        >
+          <div className="flex items-center gap-3 mb-4">
+            <Radio className="w-4 h-4" style={{ color: accentColor, opacity: 0.7 }} />
+            <span className="text-xs text-gray-500 uppercase tracking-widest font-light">
               Vehicle Data
             </span>
           </div>
@@ -369,10 +429,16 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
         </div>
 
         {/* Calculated metrics */}
-        <div className="flex-1 bg-[#12121a] rounded-xl p-4 border border-white/5">
-          <div className="flex items-center gap-2 mb-3">
-            <Thermometer className="w-4 h-4" style={{ color: accentColor }} />
-            <span className="text-xs text-gray-400 uppercase tracking-wider">
+        <div
+          className="flex-1 rounded-2xl p-6 border"
+          style={{
+            backgroundColor: 'rgba(255,255,255,0.02)',
+            borderColor: 'rgba(255,255,255,0.06)',
+          }}
+        >
+          <div className="flex items-center gap-3 mb-4">
+            <Thermometer className="w-4 h-4" style={{ color: accentColor, opacity: 0.7 }} />
+            <span className="text-xs text-gray-500 uppercase tracking-widest font-light">
               Performance Metrics
             </span>
           </div>
@@ -406,8 +472,8 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
 
           {/* Vehicle-specific */}
           {vehicle.id === 'porsche918' && (
-            <div className="mt-4 pt-4 border-t border-white/5">
-              <div className="text-xs text-gray-500 mb-2">Hybrid System</div>
+            <div className="mt-5 pt-5 border-t border-white/[0.06]">
+              <div className="text-xs text-gray-500 font-light tracking-wide mb-3">Hybrid System</div>
               <DataRow
                 icon={Zap}
                 label="Battery"
@@ -425,8 +491,8 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
           )}
 
           {vehicle.id === 'bmwM5' && (
-            <div className="mt-4 pt-4 border-t border-white/5">
-              <div className="text-xs text-gray-500 mb-2">Turbo System</div>
+            <div className="mt-5 pt-5 border-t border-white/[0.06]">
+              <div className="text-xs text-gray-500 font-light tracking-wide mb-3">Turbo System</div>
               <DataRow
                 icon={Gauge}
                 label="Boost Pressure"

@@ -111,43 +111,50 @@ function WeightTransferVisualization({ throttle, speed, traction, accentColor, a
 
 function SuspensionCorner({ label, compression, load, accentColor, accentRgb }) {
   return (
-    <div className="bg-[#12121a] rounded-xl p-4 border border-white/5">
-      <div className="text-xs text-gray-500 uppercase tracking-wider mb-3">{label}</div>
+    <div
+      className="rounded-xl p-5 border"
+      style={{
+        backgroundColor: 'rgba(255,255,255,0.02)',
+        borderColor: 'rgba(255,255,255,0.06)',
+      }}
+    >
+      <div className="text-xs text-gray-500 uppercase tracking-widest font-light mb-4">{label}</div>
 
       {/* Spring visualization */}
       <div className="flex items-center gap-4">
-        <div className="relative w-8 h-24 bg-white/5 rounded-lg overflow-hidden">
+        <div className="relative w-10 h-28 bg-white/[0.04] rounded-xl overflow-hidden">
           <div
             className="absolute bottom-0 left-0 right-0 transition-all duration-150 rounded-lg"
             style={{
               height: `${compression}%`,
               backgroundColor: compression > 70 ? '#ff6b00' : accentColor,
+              boxShadow: `0 0 15px ${compression > 70 ? '#ff6b00' : accentColor}`,
             }}
           />
           {/* Spring lines */}
-          <svg className="absolute inset-0 w-full h-full" viewBox="0 0 32 96">
+          <svg className="absolute inset-0 w-full h-full" viewBox="0 0 40 112">
             {[0, 1, 2, 3, 4, 5].map((i) => (
               <path
                 key={i}
-                d={`M 4 ${16 + i * 12} Q 16 ${10 + i * 12}, 28 ${16 + i * 12} Q 16 ${22 + i * 12}, 4 ${16 + i * 12}`}
+                d={`M 6 ${20 + i * 14} Q 20 ${12 + i * 14}, 34 ${20 + i * 14} Q 20 ${28 + i * 14}, 6 ${20 + i * 14}`}
                 fill="none"
-                stroke="rgba(255,255,255,0.3)"
-                strokeWidth="2"
+                stroke="rgba(255,255,255,0.2)"
+                strokeWidth="1.5"
               />
             ))}
           </svg>
         </div>
 
-        <div className="flex-1">
-          <div className="flex justify-between mb-2">
-            <span className="text-xs text-gray-500">Compression</span>
-            <span className="text-sm font-mono" style={{ color: accentColor }}>
+        <div className="flex-1 space-y-3">
+          <div className="flex justify-between items-center">
+            <span className="text-xs text-gray-500 font-light">Compression</span>
+            <span className="text-sm font-mono font-light" style={{ color: accentColor }}>
               {compression.toFixed(1)}%
             </span>
           </div>
-          <div className="flex justify-between">
-            <span className="text-xs text-gray-500">Load</span>
-            <span className="text-sm font-mono text-white">{load.toFixed(0)} kg</span>
+          <div className="flex justify-between items-center">
+            <span className="text-xs text-gray-500 font-light">Load</span>
+            <span className="text-sm font-mono font-light text-white">{load.toFixed(0)} kg</span>
           </div>
         </div>
       </div>
@@ -200,20 +207,29 @@ export function SuspensionPage({ vehicle, simulation, accentColor, accentRgb }) 
   }, [state.throttle, vehicle.weight]);
 
   return (
-    <div className="h-full p-6 flex gap-6">
+    <div className="h-full p-8 flex gap-8">
       {/* Left - Weight transfer visualization */}
-      <div className="flex-1 flex flex-col gap-4">
-        <div className="flex-1 bg-[#12121a] rounded-xl p-6 border border-white/5">
-          <div className="flex items-center gap-3 mb-6">
+      <div className="flex-1 flex flex-col gap-6">
+        <div
+          className="flex-1 rounded-2xl p-8 border"
+          style={{
+            backgroundColor: 'rgba(255,255,255,0.02)',
+            borderColor: 'rgba(255,255,255,0.06)',
+          }}
+        >
+          <div className="flex items-center gap-4 mb-8">
             <div
-              className="p-2 rounded-lg"
-              style={{ backgroundColor: `rgba(${accentRgb}, 0.15)` }}
+              className="p-3 rounded-xl border"
+              style={{
+                backgroundColor: `rgba(${accentRgb}, 0.1)`,
+                borderColor: `rgba(${accentRgb}, 0.2)`,
+              }}
             >
               <Activity className="w-5 h-5" style={{ color: accentColor }} />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-white">Weight Transfer</h2>
-              <p className="text-xs text-gray-500">Real-time load distribution</p>
+              <h2 className="text-xl font-light text-white tracking-wide">Weight Transfer</h2>
+              <p className="text-sm text-gray-500 font-light mt-1">Real-time load distribution</p>
             </div>
           </div>
 
@@ -228,17 +244,18 @@ export function SuspensionPage({ vehicle, simulation, accentColor, accentRgb }) 
           </div>
 
           {/* Weight distribution bar */}
-          <div className="mt-6">
-            <div className="flex justify-between text-xs text-gray-500 mb-2">
+          <div className="mt-8">
+            <div className="flex justify-between text-xs text-gray-500 font-light tracking-wide mb-3">
               <span>Front</span>
               <span>Rear</span>
             </div>
-            <div className="h-4 bg-white/5 rounded-full flex overflow-hidden">
+            <div className="h-3 bg-white/[0.06] rounded-full flex overflow-hidden">
               <div
                 className="h-full transition-all duration-150"
                 style={{
                   width: `${50 - state.throttle * 0.15}%`,
                   backgroundColor: accentColor,
+                  boxShadow: `0 0 10px ${accentColor}`,
                 }}
               />
               <div
@@ -246,10 +263,11 @@ export function SuspensionPage({ vehicle, simulation, accentColor, accentRgb }) 
                 style={{
                   width: `${50 + state.throttle * 0.15}%`,
                   backgroundColor: '#ff6b00',
+                  boxShadow: '0 0 10px #ff6b00',
                 }}
               />
             </div>
-            <div className="flex justify-between text-xs mt-2">
+            <div className="flex justify-between text-sm font-mono font-light mt-3">
               <span style={{ color: accentColor }}>
                 {(50 - state.throttle * 0.15).toFixed(1)}%
               </span>
@@ -268,85 +286,116 @@ export function SuspensionPage({ vehicle, simulation, accentColor, accentRgb }) 
       </div>
 
       {/* Center - Vehicle dynamics */}
-      <div className="w-64 flex flex-col gap-4">
+      <div className="w-72 flex flex-col gap-6">
         {/* Pitch indicator */}
-        <div className="bg-[#12121a] rounded-xl p-4 border border-white/5">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs text-gray-500 uppercase tracking-wider">Pitch</span>
-            <ArrowUp className="w-4 h-4 text-gray-500" />
+        <div
+          className="rounded-2xl p-6 border"
+          style={{
+            backgroundColor: 'rgba(255,255,255,0.02)',
+            borderColor: 'rgba(255,255,255,0.06)',
+          }}
+        >
+          <div className="flex items-center justify-between mb-4">
+            <span className="text-xs text-gray-500 uppercase tracking-widest font-light">Pitch</span>
+            <ArrowUp className="w-4 h-4 text-gray-600" />
           </div>
-          <div className="flex items-center justify-center h-20">
+          <div className="flex items-center justify-center h-24">
             <div
-              className="w-32 h-8 rounded-lg transition-all duration-150"
+              className="w-36 h-10 rounded-xl transition-all duration-150"
               style={{
-                backgroundColor: `rgba(${accentRgb}, 0.2)`,
+                backgroundColor: `rgba(${accentRgb}, 0.15)`,
                 border: `2px solid ${accentColor}`,
                 transform: `rotate(${suspensionData.pitch}deg)`,
+                boxShadow: `0 0 15px rgba(${accentRgb}, 0.2)`,
               }}
             >
               <div className="w-full h-full flex items-center justify-center">
-                <div className="w-2 h-2 rounded-full bg-white" />
+                <div className="w-2.5 h-2.5 rounded-full bg-white" style={{ boxShadow: '0 0 8px white' }} />
               </div>
             </div>
           </div>
-          <div className="text-center">
-            <span className="text-2xl font-bold" style={{ color: accentColor }}>
+          <div className="text-center mt-2">
+            <span
+              className="text-3xl font-mono font-light"
+              style={{ color: accentColor, textShadow: `0 0 15px rgba(${accentRgb}, 0.4)` }}
+            >
               {suspensionData.pitch.toFixed(1)}°
             </span>
           </div>
         </div>
 
         {/* Roll indicator */}
-        <div className="bg-[#12121a] rounded-xl p-4 border border-white/5">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs text-gray-500 uppercase tracking-wider">Roll</span>
-            <RotateCw className="w-4 h-4 text-gray-500" />
+        <div
+          className="rounded-2xl p-6 border"
+          style={{
+            backgroundColor: 'rgba(255,255,255,0.02)',
+            borderColor: 'rgba(255,255,255,0.06)',
+          }}
+        >
+          <div className="flex items-center justify-between mb-4">
+            <span className="text-xs text-gray-500 uppercase tracking-widest font-light">Roll</span>
+            <RotateCw className="w-4 h-4 text-gray-600" />
           </div>
-          <div className="flex items-center justify-center h-20">
+          <div className="flex items-center justify-center h-24">
             <div
-              className="w-20 h-20 rounded-full border-2 relative"
-              style={{ borderColor: `rgba(${accentRgb}, 0.3)` }}
+              className="w-24 h-24 rounded-full border-2 relative"
+              style={{ borderColor: `rgba(${accentRgb}, 0.25)` }}
             >
               <div
-                className="absolute top-1/2 left-1/2 w-16 h-1 -translate-x-1/2 -translate-y-1/2 rounded-full"
+                className="absolute top-1/2 left-1/2 w-18 h-1 -translate-x-1/2 -translate-y-1/2 rounded-full"
                 style={{
+                  width: '4.5rem',
                   backgroundColor: accentColor,
                   transform: `translate(-50%, -50%) rotate(${suspensionData.roll}deg)`,
+                  boxShadow: `0 0 10px ${accentColor}`,
                 }}
               />
-              <div className="absolute top-1/2 left-1/2 w-3 h-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white" />
+              <div className="absolute top-1/2 left-1/2 w-3.5 h-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white" style={{ boxShadow: '0 0 8px white' }} />
             </div>
           </div>
-          <div className="text-center">
-            <span className="text-2xl font-bold" style={{ color: accentColor }}>
+          <div className="text-center mt-2">
+            <span
+              className="text-3xl font-mono font-light"
+              style={{ color: accentColor, textShadow: `0 0 15px rgba(${accentRgb}, 0.4)` }}
+            >
               {suspensionData.roll.toFixed(1)}°
             </span>
           </div>
         </div>
 
         {/* Yaw indicator */}
-        <div className="bg-[#12121a] rounded-xl p-4 border border-white/5">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs text-gray-500 uppercase tracking-wider">Yaw</span>
-            <ArrowDown className="w-4 h-4 text-gray-500" />
+        <div
+          className="rounded-2xl p-6 border"
+          style={{
+            backgroundColor: 'rgba(255,255,255,0.02)',
+            borderColor: 'rgba(255,255,255,0.06)',
+          }}
+        >
+          <div className="flex items-center justify-between mb-4">
+            <span className="text-xs text-gray-500 uppercase tracking-widest font-light">Yaw</span>
+            <ArrowDown className="w-4 h-4 text-gray-600" />
           </div>
-          <div className="flex items-center justify-center h-20">
+          <div className="flex items-center justify-center h-24">
             <div
-              className="w-20 h-20 rounded-full border-2 relative"
-              style={{ borderColor: `rgba(${accentRgb}, 0.3)` }}
+              className="w-24 h-24 rounded-full border-2 relative"
+              style={{ borderColor: `rgba(${accentRgb}, 0.25)` }}
             >
               <div
-                className="absolute top-2 left-1/2 w-1 h-8 -translate-x-1/2 rounded-full"
+                className="absolute top-2 left-1/2 w-1 h-10 -translate-x-1/2 rounded-full"
                 style={{
                   backgroundColor: accentColor,
                   transformOrigin: 'bottom center',
                   transform: `rotate(${suspensionData.yaw}deg)`,
+                  boxShadow: `0 0 10px ${accentColor}`,
                 }}
               />
             </div>
           </div>
-          <div className="text-center">
-            <span className="text-2xl font-bold" style={{ color: accentColor }}>
+          <div className="text-center mt-2">
+            <span
+              className="text-3xl font-mono font-light"
+              style={{ color: accentColor, textShadow: `0 0 15px rgba(${accentRgb}, 0.4)` }}
+            >
               {suspensionData.yaw.toFixed(1)}°
             </span>
           </div>
@@ -354,12 +403,12 @@ export function SuspensionPage({ vehicle, simulation, accentColor, accentRgb }) 
       </div>
 
       {/* Right - Individual corners */}
-      <div className="w-72 flex flex-col gap-4">
-        <div className="text-xs text-gray-400 uppercase tracking-wider px-1">
+      <div className="w-80 flex flex-col gap-6">
+        <div className="text-xs text-gray-500 uppercase tracking-widest font-light px-1">
           Spring Compression
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-4">
           <SuspensionCorner
             label="Front Left"
             compression={suspensionData.frontLeft.compression}
@@ -391,13 +440,19 @@ export function SuspensionPage({ vehicle, simulation, accentColor, accentRgb }) 
         </div>
 
         {/* Traction */}
-        <div className="flex-1 bg-[#12121a] rounded-xl p-4 border border-white/5">
-          <div className="text-xs text-gray-400 uppercase tracking-wider mb-3">
+        <div
+          className="flex-1 rounded-2xl p-6 border"
+          style={{
+            backgroundColor: 'rgba(255,255,255,0.02)',
+            borderColor: 'rgba(255,255,255,0.06)',
+          }}
+        >
+          <div className="text-xs text-gray-500 uppercase tracking-widest font-light mb-4">
             Traction Status
           </div>
-          <div className="flex items-center justify-center h-20">
+          <div className="flex items-center justify-center h-24">
             <div
-              className="text-5xl font-bold"
+              className="text-6xl font-mono font-light"
               style={{
                 color:
                   state.traction < 75
@@ -405,12 +460,13 @@ export function SuspensionPage({ vehicle, simulation, accentColor, accentRgb }) 
                     : state.traction < 90
                     ? '#ff6b00'
                     : '#22c55e',
+                textShadow: `0 0 25px ${state.traction < 75 ? 'rgba(255,51,51,0.4)' : state.traction < 90 ? 'rgba(255,107,0,0.4)' : 'rgba(34,197,94,0.4)'}`,
               }}
             >
               {state.traction.toFixed(0)}%
             </div>
           </div>
-          <div className="h-3 bg-white/5 rounded-full overflow-hidden">
+          <div className="h-2.5 bg-white/[0.06] rounded-full overflow-hidden">
             <div
               className="h-full rounded-full transition-all duration-150"
               style={{
@@ -421,6 +477,7 @@ export function SuspensionPage({ vehicle, simulation, accentColor, accentRgb }) 
                     : state.traction < 90
                     ? '#ff6b00'
                     : '#22c55e',
+                boxShadow: `0 0 10px ${state.traction < 75 ? '#ff3333' : state.traction < 90 ? '#ff6b00' : '#22c55e'}`,
               }}
             />
           </div>
