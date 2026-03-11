@@ -54,7 +54,7 @@ export function VehicleCard({ vehicle, accent, onSelect }) {
                 <Gauge className="w-5 h-5" style={{ color: accentColor }} />
               </div>
               <div>
-                <p className="text-2xl font-bold text-white">{vehicle.engine.horsepower}</p>
+                <p className="text-2xl font-bold text-white">{vehicle.engine.maxHorsepower}</p>
                 <p className="text-xs text-gray-500 uppercase tracking-wider">Horsepower</p>
               </div>
             </div>
@@ -67,7 +67,7 @@ export function VehicleCard({ vehicle, accent, onSelect }) {
                 <Zap className="w-5 h-5" style={{ color: accentColor }} />
               </div>
               <div>
-                <p className="text-2xl font-bold text-white">{vehicle.engine.torque}</p>
+                <p className="text-2xl font-bold text-white">{vehicle.engine.maxTorque}</p>
                 <p className="text-xs text-gray-500 uppercase tracking-wider">Nm Torque</p>
               </div>
             </div>

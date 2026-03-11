@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Activity, Cpu, TrendingUp } from 'lucide-react';
 import { VehicleCard } from './components/VehicleCard';
+import { SimulationDashboard } from './components/SimulationDashboard';
 import { porsche918 } from './vehicles/porsche918';
 import { bmwM5 } from './vehicles/bmwM5';
 
@@ -9,10 +10,18 @@ function App() {
 
   const handleSelectVehicle = (vehicle) => {
     setSelectedVehicle(vehicle);
-    // Future: Navigate to simulation dashboard
-    console.log('Selected vehicle:', vehicle.name);
   };
 
+  const handleBack = () => {
+    setSelectedVehicle(null);
+  };
+
+  // Show simulation dashboard when vehicle is selected
+  if (selectedVehicle) {
+    return <SimulationDashboard vehicle={selectedVehicle} onBack={handleBack} />;
+  }
+
+  // Show landing page
   return (
     <div className="min-h-screen bg-[#0a0a0f] relative overflow-hidden">
       {/* Background effects */}
