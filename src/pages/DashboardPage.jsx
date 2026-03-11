@@ -22,199 +22,299 @@ function SectionHeader({ title, icon: Icon, accentColor, accentRgb }) {
   );
 }
 
-// Large dramatic tachometer
+// Premium SVG Tachometer - perfect circle, never distorts
 function Tachometer({ rpm, redline, idleRpm, accentColor, accentRgb }) {
-  const canvasRef = useRef(null);
-  const animatedRpm = useRef(idleRpm);
+  const [animatedRpm, setAnimatedRpm] = useState(idleRpm);
+  const animationRef = useRef(null);
+  const targetRpmRef = useRef(rpm);
 
+  // Smooth animation loop
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+    targetRpmRef.current = rpm;
 
-    const ctx = canvas.getContext('2d');
-    const width = canvas.width;
-    const height = canvas.height;
-    const centerX = width / 2;
-    const centerY = height / 2 + 30;
-    const radius = Math.min(width, height) / 2 - 20;
-
-    const targetRpm = rpm;
-    const diff = targetRpm - animatedRpm.current;
-    animatedRpm.current += diff * 0.12;
-
-    const draw = () => {
-      ctx.clearRect(0, 0, width, height);
-
-      const startAngle = Math.PI * 0.75;
-      const endAngle = Math.PI * 2.25;
-      const rpmRange = redline + 500;
-
-      // Background arc
-      ctx.beginPath();
-      ctx.arc(centerX, centerY, radius, startAngle, endAngle);
-      ctx.strokeStyle = 'rgba(255,255,255,0.05)';
-      ctx.lineWidth = 35;
-      ctx.stroke();
-
-      // Colored zone arcs - Green (0-60%), Yellow (60-85%), Red (85%+)
-      const greenEnd = startAngle + (0.6 * (endAngle - startAngle));
-      const yellowEnd = startAngle + (0.85 * (endAngle - startAngle));
-
-      // Green zone
-      ctx.beginPath();
-      ctx.arc(centerX, centerY, radius, startAngle, greenEnd);
-      ctx.strokeStyle = 'rgba(34, 197, 94, 0.15)';
-      ctx.lineWidth = 35;
-      ctx.stroke();
-
-      // Yellow zone
-      ctx.beginPath();
-      ctx.arc(centerX, centerY, radius, greenEnd, yellowEnd);
-      ctx.strokeStyle = 'rgba(255, 193, 7, 0.15)';
-      ctx.lineWidth = 35;
-      ctx.stroke();
-
-      // Red zone
-      ctx.beginPath();
-      ctx.arc(centerX, centerY, radius, yellowEnd, endAngle);
-      ctx.strokeStyle = 'rgba(255, 51, 51, 0.2)';
-      ctx.lineWidth = 35;
-      ctx.stroke();
-
-      // Draw tick marks
-      for (let i = 0; i <= rpmRange; i += 500) {
-        const angle = startAngle + (i / rpmRange) * (endAngle - startAngle);
-        const isRedzone = i >= redline;
-        const isMajor = i % 1000 === 0;
-        const isSuper = i % 2000 === 0;
-
-        const innerRadius = radius - 17 - (isSuper ? 20 : isMajor ? 12 : 5);
-        const outerRadius = radius - 17;
-
-        const x1 = centerX + Math.cos(angle) * innerRadius;
-        const y1 = centerY + Math.sin(angle) * innerRadius;
-        const x2 = centerX + Math.cos(angle) * outerRadius;
-        const y2 = centerY + Math.sin(angle) * outerRadius;
-
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.strokeStyle = isRedzone ? '#ff3333' : 'rgba(255,255,255,0.5)';
-        ctx.lineWidth = isSuper ? 3 : isMajor ? 2 : 1;
-        ctx.stroke();
-
-        // Numbers for major ticks
-        if (isSuper && i > 0) {
-          const textRadius = radius - 55;
-          const textX = centerX + Math.cos(angle) * textRadius;
-          const textY = centerY + Math.sin(angle) * textRadius;
-          ctx.font = 'bold 16px monospace';
-          ctx.fillStyle = isRedzone ? '#ff3333' : 'rgba(255,255,255,0.8)';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText((i / 1000).toString(), textX, textY);
-        }
-      }
-
-      // Active arc (current RPM)
-      const currentAngle = startAngle + (animatedRpm.current / rpmRange) * (endAngle - startAngle);
-
-      // Create gradient
-      const gradient = ctx.createLinearGradient(
-        centerX - radius, centerY,
-        centerX + radius, centerY
-      );
-
-      const rpmPercent = animatedRpm.current / redline;
-      if (rpmPercent < 0.6) {
-        gradient.addColorStop(0, '#22c55e');
-        gradient.addColorStop(1, accentColor);
-      } else if (rpmPercent < 0.85) {
-        gradient.addColorStop(0, accentColor);
-        gradient.addColorStop(1, '#ffc107');
-      } else {
-        gradient.addColorStop(0, '#ff6b00');
-        gradient.addColorStop(1, '#ff3333');
-      }
-
-      ctx.beginPath();
-      ctx.arc(centerX, centerY, radius, startAngle, currentAngle);
-      ctx.strokeStyle = gradient;
-      ctx.lineWidth = 12;
-      ctx.lineCap = 'round';
-      ctx.stroke();
-
-      // Glow effect
-      ctx.shadowColor = rpmPercent > 0.85 ? '#ff3333' : accentColor;
-      ctx.shadowBlur = 25;
-      ctx.beginPath();
-      ctx.arc(centerX, centerY, radius, currentAngle - 0.1, currentAngle);
-      ctx.strokeStyle = rpmPercent > 0.85 ? '#ff3333' : accentColor;
-      ctx.lineWidth = 6;
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-
-      // Needle
-      ctx.save();
-      ctx.translate(centerX, centerY);
-      ctx.rotate(currentAngle + Math.PI / 2);
-
-      // Needle shadow/glow
-      ctx.shadowColor = rpmPercent > 0.9 ? '#ff3333' : accentColor;
-      ctx.shadowBlur = 20;
-
-      // Needle shape
-      ctx.beginPath();
-      ctx.moveTo(0, -radius + 50);
-      ctx.lineTo(-8, 20);
-      ctx.lineTo(8, 20);
-      ctx.closePath();
-      ctx.fillStyle = rpmPercent > 0.9 ? '#ff3333' : '#ffffff';
-      ctx.fill();
-
-      // Needle center cap
-      ctx.shadowBlur = 0;
-      ctx.beginPath();
-      ctx.arc(0, 0, 18, 0, Math.PI * 2);
-      ctx.fillStyle = '#1a1a24';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(0, 0, 12, 0, Math.PI * 2);
-      ctx.fillStyle = rpmPercent > 0.9 ? '#ff3333' : accentColor;
-      ctx.fill();
-
-      ctx.restore();
-
-      // Digital readout in center
-      ctx.font = 'bold 52px monospace';
-      ctx.fillStyle = '#ffffff';
-      ctx.textAlign = 'center';
-      ctx.shadowColor = accentColor;
-      ctx.shadowBlur = 15;
-      ctx.fillText(Math.round(animatedRpm.current).toLocaleString(), centerX, centerY + 80);
-      ctx.shadowBlur = 0;
-
-      ctx.font = '16px system-ui';
-      ctx.fillStyle = 'rgba(255,255,255,0.5)';
-      ctx.fillText('RPM', centerX, centerY + 105);
-
-      // Redline indicator text
-      ctx.font = '12px monospace';
-      ctx.fillStyle = '#ff3333';
-      ctx.textAlign = 'right';
-      ctx.fillText(`REDLINE ${redline.toLocaleString()}`, centerX + radius - 20, centerY + 130);
+    const animate = () => {
+      setAnimatedRpm(prev => {
+        const diff = targetRpmRef.current - prev;
+        return prev + diff * 0.12;
+      });
+      animationRef.current = requestAnimationFrame(animate);
     };
 
-    draw();
-  }, [rpm, redline, idleRpm, accentColor, accentRgb]);
+    animationRef.current = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(animationRef.current);
+  }, [rpm]);
+
+  // Arc configuration: 7 o'clock to 5 o'clock (270 degrees)
+  const startAngle = 135; // 7 o'clock position
+  const endAngle = 405;   // 5 o'clock position (135 + 270)
+  const totalAngle = endAngle - startAngle;
+
+  const rpmRange = redline + 500;
+  const rpmPercent = animatedRpm / redline;
+  const currentRpmAngle = startAngle + (animatedRpm / rpmRange) * totalAngle;
+
+  // Zone boundaries (as percentages of redline)
+  const cyanEndPercent = 0.6;
+  const yellowEndPercent = 0.85;
+
+  // Convert angle to SVG arc coordinates
+  const polarToCartesian = (angle, radius) => {
+    const rad = (angle - 90) * (Math.PI / 180);
+    return {
+      x: 100 + radius * Math.cos(rad),
+      y: 100 + radius * Math.sin(rad),
+    };
+  };
+
+  // Create arc path
+  const createArc = (startAng, endAng, radius) => {
+    const start = polarToCartesian(startAng, radius);
+    const end = polarToCartesian(endAng, radius);
+    const largeArc = endAng - startAng > 180 ? 1 : 0;
+    return `M ${start.x} ${start.y} A ${radius} ${radius} 0 ${largeArc} 1 ${end.x} ${end.y}`;
+  };
+
+  // Calculate zone angles
+  const cyanEndAngle = startAngle + (cyanEndPercent * redline / rpmRange) * totalAngle;
+  const yellowEndAngle = startAngle + (yellowEndPercent * redline / rpmRange) * totalAngle;
+  const redStartAngle = yellowEndAngle;
+
+  // Generate tick marks
+  const ticks = [];
+  for (let i = 0; i <= rpmRange; i += 1000) {
+    const angle = startAngle + (i / rpmRange) * totalAngle;
+    const isRedzone = i >= redline;
+    const isMajor = true; // All 1k marks are major now
+
+    const innerRadius = 72;
+    const outerRadius = 82;
+    const textRadius = 62;
+
+    const innerPoint = polarToCartesian(angle, innerRadius);
+    const outerPoint = polarToCartesian(angle, outerRadius);
+    const textPoint = polarToCartesian(angle, textRadius);
+
+    ticks.push({
+      key: i,
+      x1: innerPoint.x,
+      y1: innerPoint.y,
+      x2: outerPoint.x,
+      y2: outerPoint.y,
+      textX: textPoint.x,
+      textY: textPoint.y,
+      label: (i / 1000).toString(),
+      isRedzone,
+      isMajor,
+    });
+  }
+
+  // Determine current zone color for glow
+  let zoneColor = '#00f5ff'; // cyan
+  if (rpmPercent >= 0.85) {
+    zoneColor = '#ff3333'; // red
+  } else if (rpmPercent >= 0.6) {
+    zoneColor = '#ffcc00'; // yellow
+  }
+
+  // Needle path (triangle pointing up, will be rotated)
+  const needleLength = 70;
 
   return (
-    <canvas
-      ref={canvasRef}
-      width={400}
-      height={400}
-      className="w-full h-full"
-    />
+    <div className="relative w-full h-full flex items-center justify-center">
+      {/* Fixed aspect ratio container */}
+      <div className="relative" style={{ width: '100%', maxWidth: '320px', aspectRatio: '1' }}>
+        <svg
+          viewBox="0 0 200 200"
+          className="w-full h-full"
+          style={{ overflow: 'visible' }}
+        >
+          <defs>
+            {/* Glow filters */}
+            <filter id="needleGlow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="2" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            <filter id="arcGlow" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="3" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            <filter id="textGlow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="4" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+
+            {/* Radial gradient for background glow */}
+            <radialGradient id="bgGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor={zoneColor} stopOpacity="0.08" />
+              <stop offset="70%" stopColor={zoneColor} stopOpacity="0.02" />
+              <stop offset="100%" stopColor={zoneColor} stopOpacity="0" />
+            </radialGradient>
+          </defs>
+
+          {/* Background glow circle */}
+          <circle cx="100" cy="100" r="95" fill="url(#bgGlow)" />
+
+          {/* Background arc track */}
+          <path
+            d={createArc(startAngle, endAngle, 85)}
+            fill="none"
+            stroke="rgba(255,255,255,0.08)"
+            strokeWidth="6"
+            strokeLinecap="round"
+          />
+
+          {/* Cyan zone (0-60%) */}
+          <path
+            d={createArc(startAngle, cyanEndAngle, 85)}
+            fill="none"
+            stroke="#00f5ff"
+            strokeWidth="4"
+            strokeLinecap="round"
+            opacity="0.9"
+            filter="url(#arcGlow)"
+          />
+
+          {/* Yellow zone (60-85%) */}
+          <path
+            d={createArc(cyanEndAngle, yellowEndAngle, 85)}
+            fill="none"
+            stroke="#ffcc00"
+            strokeWidth="4"
+            strokeLinecap="round"
+            opacity="0.9"
+            filter="url(#arcGlow)"
+          />
+
+          {/* Red zone (85-100%) */}
+          <path
+            d={createArc(redStartAngle, endAngle, 85)}
+            fill="none"
+            stroke="#ff3333"
+            strokeWidth="4"
+            strokeLinecap="round"
+            opacity="0.9"
+            filter="url(#arcGlow)"
+          />
+
+          {/* Tick marks */}
+          {ticks.map((tick) => (
+            <g key={tick.key}>
+              <line
+                x1={tick.x1}
+                y1={tick.y1}
+                x2={tick.x2}
+                y2={tick.y2}
+                stroke={tick.isRedzone ? '#ff3333' : 'rgba(255,255,255,0.7)'}
+                strokeWidth={tick.isMajor ? 2 : 1}
+                strokeLinecap="round"
+              />
+              {tick.isMajor && (
+                <text
+                  x={tick.textX}
+                  y={tick.textY}
+                  fill={tick.isRedzone ? '#ff3333' : 'rgba(255,255,255,0.8)'}
+                  fontSize="10"
+                  fontFamily="monospace"
+                  fontWeight="bold"
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                >
+                  {tick.label}
+                </text>
+              )}
+            </g>
+          ))}
+
+          {/* Needle with glow */}
+          <g
+            transform={`rotate(${currentRpmAngle - 90}, 100, 100)`}
+            filter="url(#needleGlow)"
+          >
+            {/* Needle glow trail */}
+            <line
+              x1="100"
+              y1="100"
+              x2="100"
+              y2={100 - needleLength + 5}
+              stroke={rpmPercent > 0.9 ? '#ff3333' : '#ffffff'}
+              strokeWidth="4"
+              strokeLinecap="round"
+              opacity="0.3"
+            />
+            {/* Main needle */}
+            <polygon
+              points={`100,${100 - needleLength} 96,115 100,120 104,115`}
+              fill={rpmPercent > 0.9 ? '#ff3333' : '#ffffff'}
+              style={{
+                filter: `drop-shadow(0 0 6px ${rpmPercent > 0.9 ? '#ff3333' : '#ffffff'})`,
+              }}
+            />
+          </g>
+
+          {/* Center hub */}
+          <circle cx="100" cy="100" r="12" fill="#1a1a24" />
+          <circle
+            cx="100"
+            cy="100"
+            r="8"
+            fill={rpmPercent > 0.9 ? '#ff3333' : accentColor}
+            style={{
+              filter: `drop-shadow(0 0 8px ${rpmPercent > 0.9 ? '#ff3333' : accentColor})`,
+            }}
+          />
+
+          {/* Center RPM display */}
+          <text
+            x="100"
+            y="145"
+            fill="#ffffff"
+            fontSize="28"
+            fontFamily="monospace"
+            fontWeight="bold"
+            textAnchor="middle"
+            dominantBaseline="middle"
+            filter="url(#textGlow)"
+            style={{ filter: `drop-shadow(0 0 10px ${accentColor})` }}
+          >
+            {Math.round(animatedRpm).toLocaleString()}
+          </text>
+          <text
+            x="100"
+            y="162"
+            fill="rgba(255,255,255,0.5)"
+            fontSize="10"
+            fontFamily="system-ui"
+            textAnchor="middle"
+            dominantBaseline="middle"
+          >
+            RPM
+          </text>
+
+          {/* Redline indicator */}
+          <text
+            x="100"
+            y="182"
+            fill="#ff3333"
+            fontSize="8"
+            fontFamily="monospace"
+            textAnchor="middle"
+            dominantBaseline="middle"
+            style={{ filter: 'drop-shadow(0 0 4px #ff3333)' }}
+          >
+            REDLINE {redline.toLocaleString()}
+          </text>
+        </svg>
+      </div>
+    </div>
   );
 }
 
