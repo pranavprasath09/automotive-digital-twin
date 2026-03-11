@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Activity, Cpu, Gauge, Settings, Zap, Radio, TrendingUp } from 'lucide-react';
 import { VehicleCard } from './components/VehicleCard';
 import { SimulationLayout } from './components/SimulationLayout';
 import { porsche918 } from './vehicles/porsche918';
@@ -23,110 +22,98 @@ function App() {
 
   // Show landing page
   return (
-    <div className="h-screen w-screen bg-[#08080c] relative overflow-hidden flex flex-col">
-      {/* Background effects */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        {/* Grid pattern */}
-        <div
-          className="absolute inset-0 opacity-[0.025]"
-          style={{
-            backgroundImage: `
-              linear-gradient(rgba(255,255,255,0.1) 1px, transparent 1px),
-              linear-gradient(90deg, rgba(255,255,255,0.1) 1px, transparent 1px)
-            `,
-            backgroundSize: '100px 100px',
-          }}
-        />
+    <div className="h-screen w-screen bg-[#0a0a0f] relative overflow-hidden flex flex-col">
+      {/* Scanline texture overlay */}
+      <div
+        className="absolute inset-0 pointer-events-none z-50 opacity-[0.03]"
+        style={{
+          backgroundImage: `repeating-linear-gradient(
+            0deg,
+            transparent,
+            transparent 2px,
+            rgba(255,255,255,0.03) 2px,
+            rgba(255,255,255,0.03) 4px
+          )`,
+        }}
+      />
 
-        {/* Large cyan glow */}
-        <div
-          className="absolute -top-[500px] -left-[500px] w-[1000px] h-[1000px] rounded-full blur-3xl opacity-15"
-          style={{ backgroundColor: '#00f5ff' }}
-        />
-
-        {/* Large orange glow */}
-        <div
-          className="absolute -bottom-[500px] -right-[500px] w-[1000px] h-[1000px] rounded-full blur-3xl opacity-15"
-          style={{ backgroundColor: '#ff6b00' }}
-        />
-      </div>
+      {/* Noise texture overlay */}
+      <div
+        className="absolute inset-0 pointer-events-none z-40 opacity-[0.015]"
+        style={{
+          backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E")`,
+        }}
+      />
 
       {/* Header */}
-      <header className="relative z-10 px-12 py-8">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-6">
-            <div className="p-4 bg-gradient-to-br from-[#00f5ff] to-[#ff6b00] rounded-2xl">
-              <Activity className="w-8 h-8 text-black" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-normal text-white tracking-tight">Digital Twin</h1>
-              <p className="text-sm text-gray-600 tracking-widest uppercase mt-1">Automotive Simulation</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-6">
-            <div className="flex items-center gap-3 px-6 py-4 rounded-2xl bg-white/[0.03] border border-white/[0.06]">
-              <Cpu className="w-5 h-5 text-cyan-400 opacity-70" />
-              <span className="text-sm text-gray-400 font-light">Physics Engine v1.0</span>
-            </div>
-            <div className="flex items-center gap-3 px-6 py-4 rounded-2xl bg-white/[0.03] border border-white/[0.06]">
-              <Radio className="w-5 h-5 text-orange-400 opacity-70" />
-              <span className="text-sm text-gray-400 font-light">Real-time Telemetry</span>
-            </div>
+      <header className="relative z-30 px-8 py-5">
+        <div className="flex items-center justify-center">
+          <div className="text-center">
+            <p className="text-xs text-gray-600 tracking-[0.4em] uppercase mb-2 font-light">
+              Automotive Digital Twin
+            </p>
+            <h1 className="text-2xl font-light text-white tracking-wide">
+              Select Your Vehicle
+            </h1>
           </div>
         </div>
       </header>
 
-      {/* Main content */}
-      <main className="relative z-10 flex-1 flex flex-col px-12 pb-10">
-        {/* Title */}
-        <div className="text-center py-8 flex flex-col items-center justify-center">
-          <h2 className="text-6xl font-light text-white mb-6 tracking-tight">
-            Select Your Vehicle
-          </h2>
-          <p className="text-xl text-gray-500 font-light max-w-3xl leading-relaxed text-center">
-            Experience real-time powertrain, transmission, and suspension physics simulation
-          </p>
-        </div>
+      {/* Neon divider line */}
+      <div className="relative z-30 px-8">
+        <div
+          className="h-px w-full"
+          style={{
+            background: 'linear-gradient(90deg, transparent 0%, rgba(0,245,255,0.4) 25%, rgba(255,107,0,0.4) 75%, transparent 100%)',
+            boxShadow: '0 0 20px rgba(0,245,255,0.3), 0 0 20px rgba(255,107,0,0.3)',
+          }}
+        />
+      </div>
 
-        {/* Vehicle cards - fill remaining space */}
-        <div className="flex-1 grid grid-cols-2 gap-12 min-h-0">
+      {/* Main content - full height cards */}
+      <main className="relative z-20 flex-1 flex">
+        {/* Left card - Porsche 918 */}
+        <div className="w-1/2 h-full">
           <VehicleCard
             vehicle={porsche918}
             accent="cyan"
+            position="left"
             onSelect={() => handleSelectVehicle(porsche918)}
-          />
-          <VehicleCard
-            vehicle={bmwM5}
-            accent="orange"
-            onSelect={() => handleSelectVehicle(bmwM5)}
           />
         </div>
 
-        {/* Features bar */}
-        <div className="mt-10 grid grid-cols-4 gap-8">
-          {[
-            { icon: Gauge, label: 'Powertrain', desc: 'Torque & HP curves', color: '#00f5ff' },
-            { icon: Settings, label: 'Transmission', desc: 'Animated gearbox', color: '#a855f7' },
-            { icon: TrendingUp, label: 'Suspension', desc: 'Weight transfer', color: '#22c55e' },
-            { icon: Zap, label: 'Telemetry', desc: 'Live data feeds', color: '#ff6b00' },
-          ].map((feature) => (
-            <div
-              key={feature.label}
-              className="flex items-center gap-6 p-6 rounded-2xl bg-white/[0.02] border border-white/[0.05]"
-            >
-              <div
-                className="p-4 rounded-xl"
-                style={{ backgroundColor: `${feature.color}10` }}
-              >
-                <feature.icon className="w-6 h-6 opacity-80" style={{ color: feature.color }} />
-              </div>
-              <div>
-                <p className="text-lg font-normal text-white">{feature.label}</p>
-                <p className="text-sm text-gray-600 font-light mt-1">{feature.desc}</p>
-              </div>
-            </div>
-          ))}
+        {/* Center divider with glow */}
+        <div className="relative z-30 w-px flex-shrink-0">
+          <div
+            className="absolute inset-0 w-px"
+            style={{
+              background: 'linear-gradient(180deg, transparent 0%, rgba(255,255,255,0.15) 20%, rgba(255,255,255,0.15) 80%, transparent 100%)',
+            }}
+          />
+          {/* Cyan glow on top half */}
+          <div
+            className="absolute top-0 left-1/2 -translate-x-1/2 w-[100px] h-1/2"
+            style={{
+              background: 'radial-gradient(ellipse at center, rgba(0,245,255,0.15) 0%, transparent 70%)',
+            }}
+          />
+          {/* Orange glow on bottom half */}
+          <div
+            className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[100px] h-1/2"
+            style={{
+              background: 'radial-gradient(ellipse at center, rgba(255,107,0,0.15) 0%, transparent 70%)',
+            }}
+          />
+        </div>
+
+        {/* Right card - BMW M5 */}
+        <div className="w-1/2 h-full">
+          <VehicleCard
+            vehicle={bmwM5}
+            accent="orange"
+            position="right"
+            onSelect={() => handleSelectVehicle(bmwM5)}
+          />
         </div>
       </main>
     </div>

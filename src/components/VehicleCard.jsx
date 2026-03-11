@@ -1,156 +1,287 @@
-import { Gauge, Zap, Cog, ChevronRight, Play } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Gauge, Settings, Activity, Zap, Cog, ArrowRight, Play } from 'lucide-react';
 
-export function VehicleCard({ vehicle, accent, onSelect }) {
+const FEATURES = [
+  { id: 'powertrain', label: 'Powertrain', desc: 'Torque & HP curves', icon: Gauge },
+  { id: 'transmission', label: 'Transmission', desc: 'Animated gearbox', icon: Settings },
+  { id: 'suspension', label: 'Suspension', desc: 'Weight transfer', icon: Activity },
+  { id: 'telemetry', label: 'Telemetry', desc: 'Live data feeds', icon: Zap },
+];
+
+export function VehicleCard({ vehicle, accent, onSelect, position }) {
+  const [isVisible, setIsVisible] = useState(false);
+  const [mousePos, setMousePos] = useState({ x: 50, y: 50 });
+
   const accentColor = accent === 'cyan' ? '#00f5ff' : '#ff6b00';
-  const accentColorRgb = accent === 'cyan' ? '0, 245, 255' : '255, 107, 0';
+  const accentRgb = accent === 'cyan' ? '0, 245, 255' : '255, 107, 0';
+  const brandName = vehicle.id === 'porsche918' ? 'Porsche' : 'BMW';
+
+  // Entrance animation
+  useEffect(() => {
+    const timer = setTimeout(() => setIsVisible(true), position === 'left' ? 100 : 200);
+    return () => clearTimeout(timer);
+  }, [position]);
+
+  // Track mouse for gradient effect
+  const handleMouseMove = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    setMousePos({ x, y });
+  };
 
   return (
     <div
       onClick={onSelect}
-      className="group relative cursor-pointer h-full"
+      onMouseMove={handleMouseMove}
+      className={`group relative cursor-pointer h-full overflow-hidden transition-all duration-700 ${
+        isVisible ? 'translate-y-0 opacity-100' : 'translate-y-20 opacity-0'
+      }`}
+      style={{
+        backgroundColor: '#0a0a0f',
+      }}
     >
-      {/* Glow effect */}
+      {/* Animated gradient background */}
       <div
-        className="absolute -inset-2 rounded-3xl opacity-0 group-hover:opacity-100 transition-all duration-700 blur-2xl"
-        style={{ backgroundColor: `rgba(${accentColorRgb}, 0.4)` }}
+        className="absolute inset-0 opacity-40 transition-opacity duration-500 group-hover:opacity-60"
+        style={{
+          background: `
+            radial-gradient(ellipse 80% 60% at ${mousePos.x}% ${mousePos.y}%, rgba(${accentRgb}, 0.15) 0%, transparent 50%),
+            radial-gradient(ellipse 100% 80% at 50% 100%, rgba(${accentRgb}, 0.08) 0%, transparent 50%)
+          `,
+        }}
       />
 
-      {/* Card */}
+      {/* Slow moving ambient gradient */}
       <div
-        className="relative h-full bg-[#0d0d14] border-2 rounded-3xl p-14 transition-all duration-500 overflow-hidden flex flex-col"
+        className="absolute inset-0 opacity-30"
         style={{
-          borderColor: `rgba(${accentColorRgb}, 0.3)`,
+          background: `radial-gradient(ellipse 120% 80% at 30% 80%, rgba(${accentRgb}, 0.12) 0%, transparent 60%)`,
+          animation: 'pulse 8s ease-in-out infinite',
         }}
+      />
+
+      {/* Large watermark text */}
+      <div
+        className="absolute inset-0 flex items-center justify-center pointer-events-none select-none overflow-hidden"
+        style={{ opacity: 0.03 }}
       >
-        {/* Background gradient */}
-        <div
-          className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-700"
-          style={{
-            background: `radial-gradient(circle at 50% 120%, rgba(${accentColorRgb}, 0.12) 0%, transparent 60%)`,
-          }}
-        />
+        <span
+          className="text-[20vw] font-black tracking-tighter whitespace-nowrap"
+          style={{ color: accentColor }}
+        >
+          {vehicle.shortName || vehicle.name}
+        </span>
+      </div>
 
-        {/* Content */}
-        <div className="relative z-10 h-full flex flex-col">
-          {/* Header */}
-          <div className="mb-auto">
-            <div
-              className="inline-block px-5 py-2.5 rounded-full text-sm font-normal tracking-wide mb-8"
-              style={{
-                backgroundColor: `rgba(${accentColorRgb}, 0.1)`,
-                color: accentColor,
-              }}
-            >
-              {vehicle.year} · {vehicle.drivetrain}
-            </div>
+      {/* Hover brightness overlay */}
+      <div
+        className="absolute inset-0 bg-white opacity-0 group-hover:opacity-[0.02] transition-opacity duration-500 pointer-events-none"
+      />
 
-            <h2
-              className="text-5xl font-medium mb-4 tracking-tight"
-              style={{ color: accentColor }}
+      {/* Content container */}
+      <div className="relative z-10 h-full flex flex-col px-12 py-10">
+        {/* Top section - Brand and badges */}
+        <div className="flex items-start justify-between mb-6">
+          {/* Brand label */}
+          <div>
+            <p
+              className="text-sm font-light tracking-[0.3em] uppercase mb-3"
+              style={{ color: accentColor, opacity: 0.8 }}
             >
-              {vehicle.shortName || vehicle.name}
-            </h2>
-            <p className="text-xl text-gray-500 font-light tracking-wide">
-              {vehicle.engine.type}
+              {brandName}
             </p>
           </div>
 
-          {/* Stats section - centered */}
-          <div className="py-10">
-            {/* Primary stats */}
-            <div className="grid grid-cols-2 gap-12 mb-10">
-              {/* Horsepower */}
-              <div>
-                <p
-                  className="text-6xl font-light tracking-tight"
-                  style={{ color: accentColor }}
-                >
-                  {vehicle.engine.maxHorsepower}
-                </p>
-                <p className="text-sm text-gray-500 mt-3 font-light tracking-widest uppercase">
-                  Horsepower
-                </p>
-              </div>
-
-              {/* Torque */}
-              <div>
-                <p className="text-6xl font-light tracking-tight text-white">
-                  {vehicle.engine.maxTorque}
-                </p>
-                <p className="text-sm text-gray-500 mt-3 font-light tracking-widest uppercase">
-                  Nm Torque
-                </p>
-              </div>
-            </div>
-
-            {/* Secondary stats */}
-            <div className="grid grid-cols-3 gap-6">
-              <div
-                className="p-5 rounded-2xl"
-                style={{ backgroundColor: `rgba(${accentColorRgb}, 0.06)` }}
-              >
-                <Cog className="w-5 h-5 mb-3 opacity-60" style={{ color: accentColor }} />
-                <p className="text-xl font-light text-white">{vehicle.transmission.gears}-Speed</p>
-                <p className="text-xs text-gray-600 mt-2 font-light">
-                  {vehicle.transmission.type.includes('PDK') ? 'PDK' : 'DCT'}
-                </p>
-              </div>
-
-              <div
-                className="p-5 rounded-2xl"
-                style={{ backgroundColor: `rgba(${accentColorRgb}, 0.06)` }}
-              >
-                <Gauge className="w-5 h-5 mb-3 opacity-60" style={{ color: accentColor }} />
-                <p className="text-xl font-light text-white">{(vehicle.engine.redline / 1000).toFixed(1)}k</p>
-                <p className="text-xs text-gray-600 mt-2 font-light">Redline</p>
-              </div>
-
-              <div
-                className="p-5 rounded-2xl"
-                style={{ backgroundColor: `rgba(${accentColorRgb}, 0.06)` }}
-              >
-                <Zap className="w-5 h-5 mb-3 opacity-60" style={{ color: accentColor }} />
-                <p className="text-xl font-light text-white">{vehicle.weight}</p>
-                <p className="text-xs text-gray-600 mt-2 font-light">kg</p>
-              </div>
-            </div>
-          </div>
-
-          {/* CTA Button */}
-          <div
-            className="mt-auto flex items-center justify-between p-6 rounded-2xl border transition-all duration-300 group-hover:scale-[1.01]"
-            style={{
-              backgroundColor: `rgba(${accentColorRgb}, 0.08)`,
-              borderColor: `rgba(${accentColorRgb}, 0.2)`,
-            }}
-          >
-            <div className="flex items-center gap-5">
-              <div
-                className="w-14 h-14 rounded-xl flex items-center justify-center"
-                style={{ backgroundColor: accentColor }}
-              >
-                <Play className="w-6 h-6 text-black ml-0.5" />
-              </div>
-              <div>
-                <p className="text-xl font-normal text-white">Launch Simulation</p>
-                <p className="text-sm text-gray-500 font-light mt-0.5">Start real-time physics</p>
-              </div>
-            </div>
-            <ChevronRight
-              className="w-7 h-7 transition-transform duration-300 group-hover:translate-x-2"
-              style={{ color: accentColor }}
-            />
+          {/* Year and drivetrain badges */}
+          <div className="flex items-center gap-3">
+            <span
+              className="px-3 py-1.5 rounded-full text-xs font-light tracking-wider"
+              style={{
+                backgroundColor: `rgba(${accentRgb}, 0.1)`,
+                color: accentColor,
+                border: `1px solid rgba(${accentRgb}, 0.2)`,
+              }}
+            >
+              {vehicle.year}
+            </span>
+            <span
+              className="px-3 py-1.5 rounded-full text-xs font-light tracking-wider"
+              style={{
+                backgroundColor: `rgba(${accentRgb}, 0.1)`,
+                color: accentColor,
+                border: `1px solid rgba(${accentRgb}, 0.2)`,
+              }}
+            >
+              {vehicle.drivetrain}
+            </span>
           </div>
         </div>
 
-        {/* Corner accent */}
-        <div
-          className="absolute top-0 right-0 w-80 h-80 opacity-20"
-          style={{
-            background: `radial-gradient(circle at 100% 0%, ${accentColor} 0%, transparent 60%)`,
-          }}
-        />
+        {/* Main content - centered */}
+        <div className="flex-1 flex flex-col items-center justify-center text-center">
+          {/* Massive vehicle name */}
+          <h2
+            className="text-[5.5rem] leading-none font-bold tracking-tight mb-8"
+            style={{
+              color: accentColor,
+              textShadow: `0 0 80px rgba(${accentRgb}, 0.4)`,
+            }}
+          >
+            {vehicle.shortName || vehicle.name}
+          </h2>
+
+          {/* Engine type */}
+          <p className="text-lg text-gray-500 font-light tracking-wide mb-10">
+            {vehicle.engine.type}
+          </p>
+
+          {/* Power stats cards */}
+          <div className="flex items-center gap-8 mb-10">
+            {/* Horsepower */}
+            <div
+              className="px-8 py-5 rounded-2xl border text-center"
+              style={{
+                backgroundColor: `rgba(${accentRgb}, 0.06)`,
+                borderColor: `rgba(${accentRgb}, 0.15)`,
+              }}
+            >
+              <p
+                className="text-4xl font-light font-mono tracking-tight"
+                style={{ color: accentColor }}
+              >
+                {vehicle.engine.maxHorsepower}
+              </p>
+              <p className="text-xs text-gray-500 mt-2 font-light tracking-widest uppercase">
+                Horsepower
+              </p>
+            </div>
+
+            {/* Divider */}
+            <div
+              className="w-px h-16"
+              style={{ backgroundColor: `rgba(${accentRgb}, 0.2)` }}
+            />
+
+            {/* Torque */}
+            <div
+              className="px-8 py-5 rounded-2xl border text-center"
+              style={{
+                backgroundColor: 'rgba(255,255,255,0.02)',
+                borderColor: 'rgba(255,255,255,0.08)',
+              }}
+            >
+              <p className="text-4xl font-light font-mono tracking-tight text-white">
+                {vehicle.engine.maxTorque}
+              </p>
+              <p className="text-xs text-gray-500 mt-2 font-light tracking-widest uppercase">
+                Nm Torque
+              </p>
+            </div>
+          </div>
+
+          {/* Specs row */}
+          <div className="flex items-center justify-center gap-10 mb-10">
+            <div className="flex items-center gap-3">
+              <Cog className="w-4 h-4 opacity-50" style={{ color: accentColor }} />
+              <span className="text-sm text-gray-400 font-light">{vehicle.transmission.gears}-Speed</span>
+              <span className="text-sm text-gray-600">
+                {vehicle.transmission.type.includes('PDK') ? 'PDK' : 'DCT'}
+              </span>
+            </div>
+            <div className="w-1 h-1 rounded-full bg-gray-700" />
+            <div className="flex items-center gap-3">
+              <Gauge className="w-4 h-4 opacity-50" style={{ color: accentColor }} />
+              <span className="text-sm text-gray-400 font-light">{(vehicle.engine.redline / 1000).toFixed(1)}k</span>
+              <span className="text-sm text-gray-600">Redline</span>
+            </div>
+            <div className="w-1 h-1 rounded-full bg-gray-700" />
+            <div className="flex items-center gap-3">
+              <Activity className="w-4 h-4 opacity-50" style={{ color: accentColor }} />
+              <span className="text-sm text-gray-400 font-light">{vehicle.weight}</span>
+              <span className="text-sm text-gray-600">kg</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom section - Feature pills + Launch button */}
+        <div className="mt-auto">
+          {/* Feature pills 2x2 grid */}
+          <div className="grid grid-cols-2 gap-3 mb-6">
+            {FEATURES.map((feature) => {
+              const Icon = feature.icon;
+              return (
+                <div
+                  key={feature.id}
+                  className="flex items-center gap-4 px-5 py-4 rounded-xl border transition-all duration-300 hover:scale-[1.02]"
+                  style={{
+                    backgroundColor: 'rgba(255,255,255,0.02)',
+                    borderColor: 'rgba(255,255,255,0.06)',
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.backgroundColor = `rgba(${accentRgb}, 0.08)`;
+                    e.currentTarget.style.borderColor = `rgba(${accentRgb}, 0.2)`;
+                    e.currentTarget.style.boxShadow = `0 0 20px rgba(${accentRgb}, 0.15)`;
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.02)';
+                    e.currentTarget.style.borderColor = 'rgba(255,255,255,0.06)';
+                    e.currentTarget.style.boxShadow = 'none';
+                  }}
+                >
+                  <Icon className="w-5 h-5 opacity-60" style={{ color: accentColor }} />
+                  <div>
+                    <p className="text-sm text-white font-light">{feature.label}</p>
+                    <p className="text-xs text-gray-600 font-light">{feature.desc}</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Launch Simulation button - full width */}
+          <button
+            className="w-full flex items-center justify-center gap-4 py-5 rounded-xl border transition-all duration-300 group/btn"
+            style={{
+              backgroundColor: `rgba(${accentRgb}, 0.1)`,
+              borderColor: `rgba(${accentRgb}, 0.25)`,
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = `rgba(${accentRgb}, 0.2)`;
+              e.currentTarget.style.borderColor = accentColor;
+              e.currentTarget.style.boxShadow = `0 0 30px rgba(${accentRgb}, 0.3)`;
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = `rgba(${accentRgb}, 0.1)`;
+              e.currentTarget.style.borderColor = `rgba(${accentRgb}, 0.25)`;
+              e.currentTarget.style.boxShadow = 'none';
+            }}
+          >
+            <Play
+              className="w-5 h-5"
+              style={{ color: accentColor }}
+            />
+            <span
+              className="text-lg font-light tracking-wide"
+              style={{ color: accentColor }}
+            >
+              Launch Simulation
+            </span>
+            <ArrowRight
+              className="w-5 h-5 transition-transform duration-300 group-hover/btn:translate-x-2"
+              style={{ color: accentColor }}
+            />
+          </button>
+        </div>
       </div>
+
+      {/* Card outer glow on hover */}
+      <div
+        className="absolute inset-0 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-500"
+        style={{
+          boxShadow: `inset 0 0 100px rgba(${accentRgb}, 0.05)`,
+        }}
+      />
     </div>
   );
 }
