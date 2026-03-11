@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Activity, Cpu, TrendingUp } from 'lucide-react';
 import { VehicleCard } from './components/VehicleCard';
-import { SimulationDashboard } from './components/SimulationDashboard';
+import { SimulationLayout } from './components/SimulationLayout';
 import { porsche918 } from './vehicles/porsche918';
 import { bmwM5 } from './vehicles/bmwM5';
 
@@ -16,9 +16,9 @@ function App() {
     setSelectedVehicle(null);
   };
 
-  // Show simulation dashboard when vehicle is selected
+  // Show simulation layout when vehicle is selected
   if (selectedVehicle) {
-    return <SimulationDashboard vehicle={selectedVehicle} onBack={handleBack} />;
+    return <SimulationLayout vehicle={selectedVehicle} onBack={handleBack} />;
   }
 
   // Show landing page
