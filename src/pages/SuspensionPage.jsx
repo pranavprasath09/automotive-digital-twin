@@ -1,68 +1,30 @@
-import { useEffect, useRef, useState, useMemo } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { ThrottleSlider } from '../components/ThrottleSlider';
 import { SectionHeader } from '../components/SectionHeader';
 import { Activity, ArrowDownUp, Move, Gauge } from 'lucide-react';
 
-// Physics-based suspension calculations
-function useSuspensionPhysics(vehicle, state) {
-  return useMemo(() => {
-    // Static weight distribution (#20)
-    // Porsche 918: mid-engine AWD → 43/57 front/rear
-    // BMW M5: front-engine RWD → 53/47 front/rear
-    const staticFront = vehicle.id === 'porsche918' ? 0.43 : 0.53;
-    const staticRear = 1 - staticFront;
-
-    // Weight transfer from acceleration
-    const acceleration = (state.throttle / 100) * (state.torque / vehicle.engine.maxTorque);
-    const braking = state.throttle === 0 && state.speed > 5 ? 0.3 : 0;
-
-    // Longitudinal weight transfer (accel shifts rear, braking shifts front)
-    const longTransfer = (acceleration * 0.15) - (braking * 0.2);
-    const frontWeight = Math.max(20, Math.min(80, (staticFront - longTransfer) * 100));
-    const rearWeight = 100 - frontWeight;
-
-    // Pitch angle: positive = nose up (acceleration), negative = nose down (braking)
-    const pitch = (acceleration * 3.5) - (braking * 5.0);
-
-    // Roll angle: derived from lateral acceleration estimate (#17)
-    const speedFactor = state.speed / vehicle.maxSpeed;
-    const lateralG = speedFactor * Math.sin(Date.now() / 3000) * 0.8;
-    const roll = lateralG * 4.0;
-
-    // Yaw rate: derived from speed and simulated steering input (#17)
-    const yawRate = lateralG * (state.speed / 100) * 15;
-
-    // Spring compression per corner (mm) — actually varies (#19)
-    const baseCompression = 10;
-    const accelCompression = acceleration * 20;
-
-    const fl = baseCompression + (braking * 15) - (accelCompression * 0.3) + (lateralG > 0 ? Math.abs(lateralG) * 10 : 0);
-    const fr = baseCompression + (braking * 15) - (accelCompression * 0.3) + (lateralG < 0 ? Math.abs(lateralG) * 10 : 0);
-    const rl = baseCompression - (braking * 5) + (accelCompression * 0.5) + (lateralG > 0 ? Math.abs(lateralG) * 8 : 0);
-    const rr = baseCompression - (braking * 5) + (accelCompression * 0.5) + (lateralG < 0 ? Math.abs(lateralG) * 8 : 0);
-
-    return {
-      frontWeight: Math.round(frontWeight),
-      rearWeight: Math.round(rearWeight),
-      pitch,
-      roll,
-      yawRate,
-      springs: {
-        fl: Math.max(2, fl),
-        fr: Math.max(2, fr),
-        rl: Math.max(2, rl),
-        rr: Math.max(2, rr),
-      },
-      lateralG,
-    };
-  }, [vehicle, state.throttle, state.torque, state.speed]);
-}
-
-// Animated car with springs that compress/expand (#19), proper RAF cleanup (#18)
+// Full-panel bird's eye car diagram with helix coil springs
+// Own RAF loop — reads latest values from refs, runs every frame
 function AnimatedCarVisualization({ vehicle, state, suspension, accentColor, accentRgb }) {
   const canvasRef = useRef(null);
+  const sizeRef = useRef({ width: 0, height: 0 });
   const animationRef = useRef(null);
 
+  // Refs for latest values — RAF loop reads these, never in deps
+  const stateRef = useRef(state);
+  const suspensionRef = useRef(suspension);
+  const vehicleRef = useRef(vehicle);
+  const accentColorRef = useRef(accentColor);
+  const accentRgbRef = useRef(accentRgb);
+
+  // Keep refs in sync with props
+  stateRef.current = state;
+  suspensionRef.current = suspension;
+  vehicleRef.current = vehicle;
+  accentColorRef.current = accentColor;
+  accentRgbRef.current = accentRgb;
+
+  // One-time setup: DPI scaling + ResizeObserver
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -70,166 +32,379 @@ function AnimatedCarVisualization({ vehicle, state, suspension, accentColor, acc
     const ctx = canvas.getContext('2d');
     const dpr = window.devicePixelRatio || 1;
 
-    const displayWidth = canvas.offsetWidth;
-    const displayHeight = canvas.offsetHeight;
-    canvas.width = displayWidth * dpr;
-    canvas.height = displayHeight * dpr;
-    ctx.scale(dpr, dpr);
+    const setupCanvas = () => {
+      const w = canvas.offsetWidth;
+      const h = canvas.offsetHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      sizeRef.current = { width: w, height: h };
+    };
 
-    const width = displayWidth;
-    const height = displayHeight;
+    setupCanvas();
 
-    const draw = () => {
+    const resizeObserver = new ResizeObserver(() => setupCanvas());
+    resizeObserver.observe(canvas);
+
+    return () => resizeObserver.disconnect();
+  }, []);
+
+  // Continuous RAF animation loop — empty deps, runs forever
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+
+    const animate = () => {
+      const { width, height } = sizeRef.current;
+      if (!width || !height) {
+        animationRef.current = requestAnimationFrame(animate);
+        return;
+      }
+
+      const st = stateRef.current;
+      const v = vehicleRef.current;
+      const accent = accentColorRef.current;
+      const rgb = accentRgbRef.current;
+
+      // ── Compute live suspension physics inside RAF (uses Date.now for lateral G) ──
+      const staticFront = v.id === 'porsche918' ? 0.43 : 0.53;
+      const acceleration = (st.throttle / 100) * (st.torque / v.engine.maxTorque);
+      const braking = st.throttle === 0 && st.speed > 5 ? 0.3 : 0;
+      const longTransfer = (acceleration * 0.15) - (braking * 0.2);
+      const frontWeight = Math.max(20, Math.min(80, (staticFront - longTransfer) * 100));
+      const rearWeight = 100 - frontWeight;
+
+      const pitch = (acceleration * 5.0) - (braking * 7.0); // more dramatic
+      const speedFactor = st.speed / (v.maxSpeed || 340);
+      const lateralG = speedFactor * Math.sin(Date.now() / 2500) * 1.0; // live, continuous
+      const roll = lateralG * 6.0; // more dramatic
+
+      const baseCompression = 10;
+      const accelCompression = acceleration * 30; // more dramatic
+      const fl = Math.max(2, baseCompression + (braking * 20) - (accelCompression * 0.4) + (lateralG > 0 ? Math.abs(lateralG) * 15 : 0));
+      const fr = Math.max(2, baseCompression + (braking * 20) - (accelCompression * 0.4) + (lateralG < 0 ? Math.abs(lateralG) * 15 : 0));
+      const rl = Math.max(2, baseCompression - (braking * 8) + (accelCompression * 0.7) + (lateralG > 0 ? Math.abs(lateralG) * 12 : 0));
+      const rr = Math.max(2, baseCompression - (braking * 8) + (accelCompression * 0.7) + (lateralG < 0 ? Math.abs(lateralG) * 12 : 0));
+
       ctx.clearRect(0, 0, width, height);
 
-      const carCenterX = width / 2;
-      const carCenterY = height / 2;
-      const carWidth = Math.min(width * 0.5, 260);
-      const carHeight = carWidth * 0.55;
+      const cx = width / 2;
+      const cy = height / 2;
 
-      // Draw car body with pitch tilt
+      // Car fills panel
+      const carW = width * 0.38;
+      const carH = height * 0.6;
+      const frontW = carW * 0.82;
+      const rearW = carW;
+      const cornerR = carW * 0.12;
+
+      // Wheel dimensions
+      const wheelW = carW * 0.13;
+      const wheelH = carH * 0.13;
+      const wheelR = wheelW * 0.2;
+      const wheelInset = carW * 0.06;
+      const wheelYInset = carH * 0.06;
+
+      // ── Draw car body with pitch + roll rotation ──
       ctx.save();
-      ctx.translate(carCenterX, carCenterY);
-      ctx.rotate((suspension.pitch * Math.PI) / 180 * 0.3);
+      ctx.translate(cx, cy);
+      // Combine pitch (front-back tilt) and roll (side tilt)
+      const rollRad = (roll * Math.PI) / 180 * 0.25;
+      ctx.rotate(rollRad);
 
-      // Car body
+      const halfRear = rearW / 2;
+      const halfFront = frontW / 2;
+      const halfH = carH / 2;
+
+      // Pitch visual: shift car body up/down slightly
+      const pitchOffset = pitch * 2.5;
+      ctx.translate(0, -pitchOffset);
+
+      // Main body shape — tapered front
       ctx.beginPath();
-      ctx.roundRect(-carWidth / 2, -carHeight / 2, carWidth, carHeight, 15);
-      ctx.fillStyle = 'rgba(255,255,255,0.06)';
-      ctx.strokeStyle = `rgba(${accentRgb}, 0.3)`;
+      ctx.moveTo(-halfRear + cornerR, halfH);
+      ctx.lineTo(halfRear - cornerR, halfH);
+      ctx.arcTo(halfRear, halfH, halfRear, halfH - cornerR, cornerR);
+      ctx.lineTo(halfFront, -halfH + cornerR * 1.5);
+      ctx.arcTo(halfFront, -halfH, halfFront - cornerR * 1.5, -halfH, cornerR * 1.5);
+      ctx.lineTo(-halfFront + cornerR * 1.5, -halfH);
+      ctx.arcTo(-halfFront, -halfH, -halfFront, -halfH + cornerR * 1.5, cornerR * 1.5);
+      ctx.lineTo(-halfRear, halfH - cornerR);
+      ctx.arcTo(-halfRear, halfH, -halfRear + cornerR, halfH, cornerR);
+      ctx.closePath();
+
+      ctx.fillStyle = 'rgba(255,255,255,0.05)';
+      ctx.strokeStyle = `rgba(${rgb}, 0.35)`;
       ctx.lineWidth = 2;
       ctx.fill();
       ctx.stroke();
 
-      // Cockpit
+      // Windshield (front)
+      const windshieldY = -halfH * 0.55;
+      const windshieldHalfW = halfFront * 0.75;
       ctx.beginPath();
-      ctx.roundRect(-carWidth * 0.25, -carHeight * 0.3, carWidth * 0.5, carHeight * 0.6, 8);
-      ctx.fillStyle = `rgba(${accentRgb}, 0.08)`;
+      ctx.moveTo(-windshieldHalfW, windshieldY);
+      ctx.quadraticCurveTo(0, windshieldY - carH * 0.04, windshieldHalfW, windshieldY);
+      ctx.strokeStyle = `rgba(${rgb}, 0.5)`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Rear windshield
+      const rearWindY = halfH * 0.4;
+      const rearWindHalfW = halfRear * 0.6;
+      ctx.beginPath();
+      ctx.moveTo(-rearWindHalfW, rearWindY);
+      ctx.quadraticCurveTo(0, rearWindY + carH * 0.03, rearWindHalfW, rearWindY);
+      ctx.strokeStyle = `rgba(${rgb}, 0.25)`;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Center spine dashed line
+      ctx.beginPath();
+      ctx.moveTo(0, -halfH * 0.3);
+      ctx.lineTo(0, halfH * 0.3);
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([6, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // ── Center of gravity dot — moves with weight transfer ──
+      const cgOffsetY = ((rearWeight - frontWeight) / 100) * halfH * 0.5;
+      const cgOffsetX = (roll / 6) * halfRear * 0.25;
+      ctx.beginPath();
+      ctx.arc(cgOffsetX, cgOffsetY, 7, 0, Math.PI * 2);
+      ctx.fillStyle = accent;
+      ctx.shadowColor = accent;
+      ctx.shadowBlur = 18;
       ctx.fill();
+      ctx.shadowBlur = 0;
+      // CG ring
+      ctx.beginPath();
+      ctx.arc(cgOffsetX, cgOffsetY, 11, 0, Math.PI * 2);
+      ctx.strokeStyle = `${accent}50`;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.font = '9px system-ui';
+      ctx.fillStyle = 'rgba(255,255,255,0.4)';
+      ctx.textAlign = 'center';
+      ctx.fillText('CG', cgOffsetX, cgOffsetY + 22);
 
-      // Grille lines
-      for (let i = 0; i < 4; i++) {
-        ctx.beginPath();
-        ctx.moveTo(carWidth / 2 - 10, -carHeight * 0.25 + i * 10);
-        ctx.lineTo(carWidth / 2 + 5, -carHeight * 0.25 + i * 10);
-        ctx.strokeStyle = `rgba(${accentRgb}, 0.3)`;
-        ctx.lineWidth = 1;
-        ctx.stroke();
-      }
-
-      ctx.restore();
-
-      // Corner positions
-      const corners = [
-        { label: 'FL', x: carCenterX - carWidth / 2 - 40, y: carCenterY - carHeight / 2 - 20, spring: suspension.springs.fl },
-        { label: 'FR', x: carCenterX + carWidth / 2 + 40, y: carCenterY - carHeight / 2 - 20, spring: suspension.springs.fr },
-        { label: 'RL', x: carCenterX - carWidth / 2 - 40, y: carCenterY + carHeight / 2 + 20, spring: suspension.springs.rl },
-        { label: 'RR', x: carCenterX + carWidth / 2 + 40, y: carCenterY + carHeight / 2 + 20, spring: suspension.springs.rr },
+      // ── 4 wheels as rounded rectangles — with vertical offset per corner ──
+      const springs = { fl, fr, rl, rr };
+      const maxComp = 40;
+      const wheelDefs = [
+        { key: 'fl', lx: -halfFront + wheelInset, ly: -halfH + wheelYInset },
+        { key: 'fr', lx: halfFront - wheelInset - wheelW, ly: -halfH + wheelYInset },
+        { key: 'rl', lx: -halfRear + wheelInset, ly: halfH - wheelYInset - wheelH },
+        { key: 'rr', lx: halfRear - wheelInset - wheelW, ly: halfH - wheelYInset - wheelH },
       ];
 
-      // Draw springs that compress/expand (#19)
-      corners.forEach(corner => {
-        const maxCompression = 40;
-        const compressionNorm = Math.min(1, corner.spring / maxCompression);
-        const springHeight = 50 - compressionNorm * 25;
-        const coils = 5;
-        const coilSpacing = springHeight / coils;
+      wheelDefs.forEach(wp => {
+        const comp = springs[wp.key];
+        const compressionNorm = Math.min(1, comp / maxComp);
+        const wheelColor = compressionNorm > 0.7 ? '#ff6b00' : compressionNorm > 0.4 ? '#ffcc00' : accent;
+        // Vertical offset — wheel moves outward with compression
+        const wheelOffset = compressionNorm * 6;
+        const yDir = wp.ly < 0 ? -1 : 1;
 
-        // Connection line
-        ctx.beginPath();
-        ctx.moveTo(corner.x, corner.y);
-        ctx.lineTo(corner.x > carCenterX ? carCenterX + carWidth / 2 : carCenterX - carWidth / 2, corner.y);
-        ctx.strokeStyle = 'rgba(255,255,255,0.1)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
+        ctx.save();
+        ctx.translate(0, yDir * wheelOffset);
 
-        // Zigzag coils
         ctx.beginPath();
-        const springStartY = corner.y - springHeight / 2;
-        const zigzagWidth = 12;
-        ctx.moveTo(corner.x, springStartY);
-        for (let i = 0; i < coils; i++) {
-          const y1 = springStartY + i * coilSpacing + coilSpacing * 0.5;
-          const y2 = springStartY + (i + 1) * coilSpacing;
-          const direction = i % 2 === 0 ? 1 : -1;
-          ctx.lineTo(corner.x + zigzagWidth * direction, y1);
-          ctx.lineTo(corner.x, y2);
-        }
-        const springColor = compressionNorm > 0.7 ? '#ff6b00' : compressionNorm > 0.4 ? '#ffcc00' : accentColor;
-        ctx.strokeStyle = springColor;
+        ctx.roundRect(wp.lx, wp.ly, wheelW, wheelH, wheelR);
+        ctx.fillStyle = `rgba(${rgb}, 0.15)`;
+        ctx.strokeStyle = wheelColor;
         ctx.lineWidth = 2.5;
-        ctx.shadowColor = springColor;
-        ctx.shadowBlur = 8;
+        ctx.shadowColor = wheelColor;
+        ctx.shadowBlur = compressionNorm > 0.5 ? 8 : 0;
+        ctx.fill();
         ctx.stroke();
         ctx.shadowBlur = 0;
 
-        // Value
-        ctx.font = 'bold 14px monospace';
-        ctx.fillStyle = springColor;
-        ctx.textAlign = 'center';
-        ctx.fillText(`${corner.spring.toFixed(0)}mm`, corner.x, corner.y + springHeight / 2 + 20);
+        // Tread lines
+        for (let t = 1; t <= 3; t++) {
+          const ty = wp.ly + (wheelH / 4) * t;
+          ctx.beginPath();
+          ctx.moveTo(wp.lx + 3, ty);
+          ctx.lineTo(wp.lx + wheelW - 3, ty);
+          ctx.strokeStyle = `rgba(${rgb}, 0.25)`;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
 
-        // Label
-        ctx.font = '11px system-ui';
-        ctx.fillStyle = 'rgba(255,255,255,0.5)';
-        ctx.fillText(corner.label, corner.x, corner.y - springHeight / 2 - 10);
-
-        // Wheel
-        ctx.beginPath();
-        ctx.arc(corner.x, corner.y, 16, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255,255,255,0.1)';
-        ctx.strokeStyle = `rgba(${accentRgb}, 0.3)`;
-        ctx.lineWidth = 2;
-        ctx.fill();
-        ctx.stroke();
+        ctx.restore();
       });
 
-      // Weight transfer arrows
-      const arrowSize = 15;
-      if (state.throttle > 20) {
+      // FRONT / REAR labels
+      ctx.font = '10px system-ui';
+      ctx.fillStyle = 'rgba(255,255,255,0.2)';
+      ctx.textAlign = 'center';
+      ctx.fillText('FRONT', 0, -halfH * 0.28);
+      ctx.fillText('REAR', 0, halfH * 0.32);
+
+      ctx.restore(); // end car body transform
+
+      // ── Draw helix coil springs at each corner ──
+      const springCorners = [
+        { label: 'FL', sx: cx - carW * 0.62, sy: cy - carH * 0.38, comp: fl },
+        { label: 'FR', sx: cx + carW * 0.62, sy: cy - carH * 0.38, comp: fr },
+        { label: 'RL', sx: cx - carW * 0.62, sy: cy + carH * 0.38, comp: rl },
+        { label: 'RR', sx: cx + carW * 0.62, sy: cy + carH * 0.38, comp: rr },
+      ];
+
+      springCorners.forEach(sp => {
+        const compressionNorm = Math.min(1, sp.comp / maxComp);
+        const springColor = compressionNorm > 0.7 ? '#ff6b00' : compressionNorm > 0.4 ? '#ffcc00' : accent;
+
+        // Connection line from spring to car body
+        const bodyEdgeX = sp.sx < cx ? cx - carW * 0.36 : cx + carW * 0.36;
         ctx.beginPath();
-        ctx.moveTo(carCenterX, carCenterY + carHeight / 2 + 35);
-        ctx.lineTo(carCenterX - arrowSize, carCenterY + carHeight / 2 + 25);
-        ctx.lineTo(carCenterX + arrowSize, carCenterY + carHeight / 2 + 25);
+        ctx.moveTo(sp.sx, sp.sy);
+        ctx.lineTo(bodyEdgeX, sp.sy);
+        ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 3]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Draw helix spring — stacked ellipses
+        const numCoils = 7;
+        const maxSpringH = Math.max(60, carH * 0.22);
+        const minSpringH = Math.max(25, carH * 0.08);
+        const springH = maxSpringH - compressionNorm * (maxSpringH - minSpringH);
+        const coilSpacing = springH / numCoils;
+        const coilRadiusX = Math.max(14, carW * 0.065);
+        const coilRadiusY = coilSpacing * 0.45;
+        const topY = sp.sy - springH / 2;
+
+        // Mount plates
+        ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(sp.sx - coilRadiusX * 0.7, topY - 5);
+        ctx.lineTo(sp.sx + coilRadiusX * 0.7, topY - 5);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(sp.sx - coilRadiusX * 0.7, topY + springH + 5);
+        ctx.lineTo(sp.sx + coilRadiusX * 0.7, topY + springH + 5);
+        ctx.stroke();
+
+        // Coils — back halves first (dimmer), then front halves (brighter)
+        for (let pass = 0; pass < 2; pass++) {
+          for (let i = 0; i < numCoils; i++) {
+            const coilCenterY = topY + coilSpacing * (i + 0.5);
+            ctx.beginPath();
+            if (pass === 0) {
+              ctx.ellipse(sp.sx, coilCenterY, coilRadiusX, coilRadiusY, 0, Math.PI, 0);
+              ctx.strokeStyle = `${springColor}40`;
+              ctx.lineWidth = 2;
+            } else {
+              ctx.ellipse(sp.sx, coilCenterY, coilRadiusX, coilRadiusY, 0, 0, Math.PI);
+              ctx.strokeStyle = springColor;
+              ctx.lineWidth = 2.5;
+              ctx.shadowColor = springColor;
+              ctx.shadowBlur = 8;
+            }
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+          }
+        }
+
+        // Corner label
+        ctx.font = 'bold 11px system-ui';
+        ctx.fillStyle = 'rgba(255,255,255,0.5)';
+        ctx.textAlign = 'center';
+        ctx.fillText(sp.label, sp.sx, topY - 14);
+
+        // Compression value
+        ctx.font = 'bold 13px monospace';
+        ctx.fillStyle = springColor;
+        ctx.fillText(`${sp.comp.toFixed(0)}mm`, sp.sx, topY + springH + 22);
+      });
+
+      // ── Weight transfer arrow ──
+      const arrowLen = carH * 0.08;
+      if (st.throttle > 20) {
+        const ay = cy + carH * 0.38;
+        ctx.beginPath();
+        ctx.moveTo(cx, ay);
+        ctx.lineTo(cx - arrowLen * 0.6, ay - arrowLen);
+        ctx.lineTo(cx + arrowLen * 0.6, ay - arrowLen);
         ctx.closePath();
-        ctx.fillStyle = accentColor;
-        ctx.shadowColor = accentColor;
+        ctx.fillStyle = accent;
+        ctx.shadowColor = accent;
         ctx.shadowBlur = 12;
         ctx.fill();
         ctx.shadowBlur = 0;
-      } else if (state.throttle === 0 && state.speed > 5) {
+        ctx.font = '9px system-ui';
+        ctx.fillStyle = accent;
+        ctx.textAlign = 'center';
+        ctx.fillText('WEIGHT \u2192', cx, ay + 14);
+      } else if (st.throttle === 0 && st.speed > 5) {
+        const ay = cy - carH * 0.38;
         ctx.beginPath();
-        ctx.moveTo(carCenterX, carCenterY - carHeight / 2 - 35);
-        ctx.lineTo(carCenterX - arrowSize, carCenterY - carHeight / 2 - 25);
-        ctx.lineTo(carCenterX + arrowSize, carCenterY - carHeight / 2 - 25);
+        ctx.moveTo(cx, ay);
+        ctx.lineTo(cx - arrowLen * 0.6, ay + arrowLen);
+        ctx.lineTo(cx + arrowLen * 0.6, ay + arrowLen);
         ctx.closePath();
         ctx.fillStyle = '#ff6b00';
         ctx.shadowColor = '#ff6b00';
         ctx.shadowBlur = 12;
         ctx.fill();
         ctx.shadowBlur = 0;
+        ctx.font = '9px system-ui';
+        ctx.fillStyle = '#ff6b00';
+        ctx.textAlign = 'center';
+        ctx.fillText('\u2190 WEIGHT', cx, ay - 10);
       }
 
-      animationRef.current = requestAnimationFrame(draw);
+      animationRef.current = requestAnimationFrame(animate);
     };
 
-    animationRef.current = requestAnimationFrame(draw);
-
-    // Proper cleanup on every re-render (#18)
-    return () => {
-      if (animationRef.current) {
-        cancelAnimationFrame(animationRef.current);
-      }
-    };
-  }, [vehicle, state, suspension, accentColor, accentRgb]);
+    animationRef.current = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(animationRef.current);
+  }, []); // empty deps — loop runs forever
 
   return <canvas ref={canvasRef} className="w-full h-full" />;
 }
 
-// SVG Dial for pitch/roll/yaw (#17)
+// Suspension physics for the right-side panels (weight distribution, dials, bar charts)
+// These are React-driven so useMemo is fine — they update when state changes
+function useSuspensionPhysics(vehicle, state) {
+  const speedFactor = state.speed / (vehicle.maxSpeed || 340);
+  const lateralG = speedFactor * Math.sin(Date.now() / 2500) * 1.0;
+  const acceleration = (state.throttle / 100) * (state.torque / vehicle.engine.maxTorque);
+  const braking = state.throttle === 0 && state.speed > 5 ? 0.3 : 0;
+  const longTransfer = (acceleration * 0.15) - (braking * 0.2);
+  const staticFront = vehicle.id === 'porsche918' ? 0.43 : 0.53;
+  const frontWeight = Math.max(20, Math.min(80, (staticFront - longTransfer) * 100));
+  const rearWeight = 100 - frontWeight;
+  const pitch = (acceleration * 5.0) - (braking * 7.0);
+  const roll = lateralG * 6.0;
+  const yawRate = lateralG * (state.speed / 100) * 15;
+  const baseCompression = 10;
+  const accelCompression = acceleration * 30;
+  const fl = Math.max(2, baseCompression + (braking * 20) - (accelCompression * 0.4) + (lateralG > 0 ? Math.abs(lateralG) * 15 : 0));
+  const fr = Math.max(2, baseCompression + (braking * 20) - (accelCompression * 0.4) + (lateralG < 0 ? Math.abs(lateralG) * 15 : 0));
+  const rl = Math.max(2, baseCompression - (braking * 8) + (accelCompression * 0.7) + (lateralG > 0 ? Math.abs(lateralG) * 12 : 0));
+  const rr = Math.max(2, baseCompression - (braking * 8) + (accelCompression * 0.7) + (lateralG < 0 ? Math.abs(lateralG) * 12 : 0));
+
+  return {
+    frontWeight: Math.round(frontWeight),
+    rearWeight: Math.round(rearWeight),
+    pitch,
+    roll,
+    yawRate,
+    springs: { fl, fr, rl, rr },
+    lateralG,
+  };
+}
+
+// SVG Dial for pitch/roll/yaw
 function DynamicsDial({ value, maxValue, label, unit, accentColor, accentRgb }) {
   const normalizedAngle = (value / maxValue) * 90;
-  const radius = 45;
 
   return (
     <div
@@ -241,9 +416,12 @@ function DynamicsDial({ value, maxValue, label, unit, accentColor, accentRgb }) 
     >
       <span className="text-xs text-gray-500 uppercase tracking-widest font-light mb-3">{label}</span>
       <svg width="100" height="100" viewBox="0 0 100 100">
-        <circle cx="50" cy="50" r={radius} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="6" />
+        <circle cx="50" cy="50" r="45" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="6" />
         <line x1="15" y1="50" x2="85" y2="50" stroke="rgba(255,255,255,0.1)" strokeWidth="1" strokeDasharray="4 4" />
-        <g transform={`rotate(${normalizedAngle}, 50, 50)`}>
+        <g
+          transform={`rotate(${normalizedAngle}, 50, 50)`}
+          style={{ transition: 'transform 0.1s ease-out' }}
+        >
           <line
             x1="50"
             y1="50"
@@ -254,7 +432,6 @@ function DynamicsDial({ value, maxValue, label, unit, accentColor, accentRgb }) 
             strokeLinecap="round"
             style={{
               filter: `drop-shadow(0 0 4px ${Math.abs(value) > maxValue * 0.6 ? '#ff6b00' : accentColor})`,
-              transition: 'all 0.15s ease-out',
             }}
           />
         </g>
@@ -315,7 +492,7 @@ export function SuspensionPage({ vehicle, simulation, accentColor, accentRgb }) 
 
         {/* Right panel */}
         <div className="flex-[4] flex flex-col gap-4">
-          {/* Weight distribution (#20) */}
+          {/* Weight distribution */}
           <div
             className={`rounded-2xl border p-6 transition-all duration-700 ${
               isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
@@ -372,7 +549,7 @@ export function SuspensionPage({ vehicle, simulation, accentColor, accentRgb }) 
             </div>
           </div>
 
-          {/* Dynamics dials (#17) */}
+          {/* Dynamics dials */}
           <div
             className={`flex-1 transition-all duration-700 ${
               isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
@@ -407,7 +584,7 @@ export function SuspensionPage({ vehicle, simulation, accentColor, accentRgb }) 
             </div>
           </div>
 
-          {/* Spring compression */}
+          {/* Spring compression bars */}
           <div
             className={`rounded-2xl border p-6 transition-all duration-700 ${
               isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'

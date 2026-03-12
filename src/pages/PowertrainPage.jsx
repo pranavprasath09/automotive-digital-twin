@@ -17,7 +17,7 @@ import { bmwM5TorqueCurve } from '../vehicles/bmwM5';
 import { Activity, Zap, Battery, Gauge, Cpu } from 'lucide-react';
 
 // Memoized tooltip to prevent re-mount flicker (#9)
-const CustomTooltip = memo(function CustomTooltip({ active, payload, label, accentColor }) {
+const CustomTooltip = memo(function CustomTooltip({ active, payload, label, accentColor, hpColor }) {
   if (active && payload && payload.length) {
     return (
       <div
@@ -32,7 +32,7 @@ const CustomTooltip = memo(function CustomTooltip({ active, payload, label, acce
         <p className="text-lg font-mono" style={{ color: accentColor }}>
           {payload[0]?.value} <span className="text-xs text-gray-500">Nm</span>
         </p>
-        <p className="text-lg font-mono text-orange-400">
+        <p className="text-lg font-mono" style={{ color: hpColor || '#ff6b00' }}>
           {payload[1]?.value} <span className="text-xs text-gray-500">HP</span>
         </p>
       </div>
@@ -41,11 +41,12 @@ const CustomTooltip = memo(function CustomTooltip({ active, payload, label, acce
   return null;
 });
 
-// Animated energy flow with proper animation loop (#10) and DPI scaling (#11)
+// Horizontal energy flow: [BATTERY] → [V8 ENGINE] → [WHEELS] with electric motors
 function HybridEnergyFlow({ batteryCharge, electricPower, throttle, rpm, accentColor, accentRgb }) {
   const canvasRef = useRef(null);
-  const animationRef = useRef(null);
+  const sizeRef = useRef({ width: 0, height: 0 });
 
+  // One-time setup
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -53,122 +54,154 @@ function HybridEnergyFlow({ batteryCharge, electricPower, throttle, rpm, accentC
     const ctx = canvas.getContext('2d');
     const dpr = window.devicePixelRatio || 1;
 
-    // DPI-aware sizing (#11)
-    const displayWidth = canvas.offsetWidth;
-    const displayHeight = canvas.offsetHeight;
-    canvas.width = displayWidth * dpr;
-    canvas.height = displayHeight * dpr;
-    ctx.scale(dpr, dpr);
-
-    const width = displayWidth;
-    const height = displayHeight;
-
-    const battery = { x: 60, y: height / 2, radius: 35 };
-    const v8 = { x: width / 2, y: 50, radius: 40 };
-    const frontMotor = { x: width - 60, y: 80, radius: 25 };
-    const rearMotor = { x: width - 60, y: height - 80, radius: 25 };
-    const wheels = { x: width / 2, y: height - 40, radius: 20 };
-
-    const draw = () => {
-      ctx.clearRect(0, 0, width, height);
-
-      const drawFlow = (from, to, active, color) => {
-        ctx.beginPath();
-        ctx.moveTo(from.x, from.y);
-        ctx.lineTo(to.x, to.y);
-        ctx.strokeStyle = active ? color : 'rgba(255,255,255,0.1)';
-        ctx.lineWidth = active ? 3 : 1;
-        if (active) {
-          ctx.shadowColor = color;
-          ctx.shadowBlur = 15;
-        }
-        ctx.stroke();
-        ctx.shadowBlur = 0;
-
-        // Animated particles with real animation loop (#10)
-        if (active && throttle > 0) {
-          const now = performance.now();
-          const progress = (now % 1500) / 1500;
-          const progress2 = ((now + 750) % 1500) / 1500;
-
-          [progress, progress2].forEach(p => {
-            const particleX = from.x + (to.x - from.x) * p;
-            const particleY = from.y + (to.y - from.y) * p;
-            ctx.beginPath();
-            ctx.arc(particleX, particleY, 4, 0, Math.PI * 2);
-            ctx.fillStyle = color;
-            ctx.shadowColor = color;
-            ctx.shadowBlur = 10;
-            ctx.fill();
-            ctx.shadowBlur = 0;
-          });
-        }
-      };
-
-      const drawComponent = (comp, label, color, active) => {
-        ctx.beginPath();
-        ctx.arc(comp.x, comp.y, comp.radius, 0, Math.PI * 2);
-        ctx.fillStyle = active ? `${color}30` : 'rgba(255,255,255,0.05)';
-        ctx.strokeStyle = active ? color : 'rgba(255,255,255,0.2)';
-        ctx.lineWidth = 2;
-        if (active) {
-          ctx.shadowColor = color;
-          ctx.shadowBlur = 20;
-        }
-        ctx.fill();
-        ctx.stroke();
-        ctx.shadowBlur = 0;
-
-        ctx.font = '10px system-ui';
-        ctx.fillStyle = active ? color : 'rgba(255,255,255,0.5)';
-        ctx.textAlign = 'center';
-        ctx.fillText(label, comp.x, comp.y + comp.radius + 15);
-      };
-
-      const isCharging = throttle === 0 && rpm > 1000;
-      const isDischarging = throttle > 20 && batteryCharge > 10;
-      const v8Active = throttle > 10;
-
-      drawFlow(battery, v8, isDischarging, accentColor);
-      drawFlow(v8, battery, isCharging, '#22c55e');
-      drawFlow(battery, frontMotor, isDischarging && electricPower > 50, accentColor);
-      drawFlow(battery, rearMotor, isDischarging && electricPower > 50, accentColor);
-      drawFlow(v8, wheels, v8Active, '#ff6b00');
-      drawFlow(frontMotor, wheels, isDischarging, accentColor);
-      drawFlow(rearMotor, wheels, isDischarging, accentColor);
-
-      drawComponent(battery, 'BATTERY', accentColor, batteryCharge > 20);
-      drawComponent(v8, 'V8 ENGINE', '#ff6b00', v8Active);
-      drawComponent(frontMotor, 'FRONT', accentColor, isDischarging);
-      drawComponent(rearMotor, 'REAR', accentColor, isDischarging);
-      drawComponent(wheels, 'WHEELS', '#22c55e', throttle > 0);
-
-      ctx.font = 'bold 14px monospace';
-      ctx.fillStyle = accentColor;
-      ctx.textAlign = 'center';
-      ctx.fillText(`${Math.round(batteryCharge)}%`, battery.x, battery.y + 5);
-
-      animationRef.current = requestAnimationFrame(draw);
+    const setupCanvas = () => {
+      const w = canvas.offsetWidth;
+      const h = canvas.offsetHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      sizeRef.current = { width: w, height: h };
     };
 
-    animationRef.current = requestAnimationFrame(draw);
+    setupCanvas();
+    const resizeObserver = new ResizeObserver(() => setupCanvas());
+    resizeObserver.observe(canvas);
+    return () => resizeObserver.disconnect();
+  }, []);
 
-    return () => {
-      if (animationRef.current) {
-        cancelAnimationFrame(animationRef.current);
+  // Draw once per render — no own RAF
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const { width, height } = sizeRef.current;
+    if (!width || !height) return;
+
+    ctx.clearRect(0, 0, width, height);
+
+    const pad = 20;
+    const boxH = 50;
+    const boxW = Math.min(100, (width - pad * 6) / 3);
+    const centerY = height / 2;
+
+    // Positions: [BATTERY] → [V8 ENGINE] → [WHEELS]
+    const batteryX = pad;
+    const engineX = width / 2 - boxW / 2;
+    const wheelsX = width - pad - boxW;
+    const motorY = centerY - boxH - 20; // electric motors above main line
+
+    const isCharging = throttle === 0 && rpm > 1000;
+    const isDischarging = throttle > 20 && batteryCharge > 10;
+    const v8Active = throttle > 10;
+    const electricActive = isDischarging && electricPower > 50;
+
+    const now = performance.now();
+
+    // Draw flow line helper
+    const drawFlowLine = (x1, y1, x2, y2, active, color) => {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.strokeStyle = active ? color : 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = active ? 3 : 1;
+      if (active) {
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 10;
+      }
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Animated dots
+      if (active) {
+        const speed = 1200;
+        for (let i = 0; i < 3; i++) {
+          const p = ((now + i * (speed / 3)) % speed) / speed;
+          const px = x1 + (x2 - x1) * p;
+          const py = y1 + (y2 - y1) * p;
+          ctx.beginPath();
+          ctx.arc(px, py, 3, 0, Math.PI * 2);
+          ctx.fillStyle = color;
+          ctx.shadowColor = color;
+          ctx.shadowBlur = 8;
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
       }
     };
+
+    // Draw box helper
+    const drawBox = (x, y, w, h, label, sublabel, color, active) => {
+      ctx.beginPath();
+      ctx.roundRect(x, y - h / 2, w, h, 8);
+      ctx.fillStyle = active ? `${color}20` : 'rgba(255,255,255,0.03)';
+      ctx.strokeStyle = active ? color : 'rgba(255,255,255,0.15)';
+      ctx.lineWidth = active ? 2 : 1;
+      if (active) {
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 15;
+      }
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      ctx.font = 'bold 11px system-ui';
+      ctx.fillStyle = active ? color : 'rgba(255,255,255,0.5)';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, x + w / 2, y - 2);
+
+      if (sublabel) {
+        ctx.font = '10px monospace';
+        ctx.fillStyle = active ? color : 'rgba(255,255,255,0.3)';
+        ctx.fillText(sublabel, x + w / 2, y + 14);
+      }
+    };
+
+    // Main flow: Battery → Engine → Wheels
+    drawFlowLine(batteryX + boxW, centerY, engineX, centerY, isDischarging || isCharging, isCharging ? '#22c55e' : accentColor);
+    drawFlowLine(engineX + boxW, centerY, wheelsX, centerY, v8Active, '#ff6b00');
+
+    // Electric motor flow: Battery → Motors → Wheels (above main line)
+    if (electricActive) {
+      const motorBoxW = boxW * 0.7;
+      const motor1X = (batteryX + boxW + engineX) / 2 - motorBoxW / 2;
+      const motor2X = (engineX + boxW + wheelsX) / 2 - motorBoxW / 2;
+
+      drawFlowLine(batteryX + boxW / 2, centerY - boxH / 2, motor1X + motorBoxW / 2, motorY + boxH * 0.35 / 2, true, accentColor);
+      drawFlowLine(motor1X + motorBoxW / 2, motorY + boxH * 0.35 / 2, wheelsX + boxW / 2, centerY - boxH / 2, true, '#22c55e');
+
+      drawFlowLine(engineX + boxW / 2, centerY - boxH / 2, motor2X + motorBoxW / 2, motorY + boxH * 0.35 / 2, true, accentColor);
+      drawFlowLine(motor2X + motorBoxW / 2, motorY + boxH * 0.35 / 2, wheelsX + boxW / 2, centerY - boxH / 2, true, '#22c55e');
+
+      drawBox(motor1X, motorY, motorBoxW, boxH * 0.7, 'FRONT', 'MOTOR', '#22c55e', true);
+      drawBox(motor2X, motorY, motorBoxW, boxH * 0.7, 'REAR', 'MOTOR', '#22c55e', true);
+    }
+
+    // Draw main boxes
+    drawBox(batteryX, centerY, boxW, boxH, 'BATTERY', `${Math.round(batteryCharge)}%`, accentColor, batteryCharge > 20);
+    drawBox(engineX, centerY, boxW, boxH, 'V8 ENGINE', `${Math.round(rpm)} RPM`, '#ff6b00', v8Active);
+    drawBox(wheelsX, centerY, boxW, boxH, 'WHEELS', throttle > 0 ? 'DRIVE' : 'IDLE', '#22c55e', throttle > 0);
+
+    // Regen indicator
+    if (isCharging) {
+      ctx.font = '9px system-ui';
+      ctx.fillStyle = '#22c55e';
+      ctx.textAlign = 'center';
+      ctx.fillText('REGEN', (batteryX + boxW + engineX) / 2, centerY - 12);
+    }
+
   }, [batteryCharge, electricPower, throttle, rpm, accentColor, accentRgb]);
 
   return (
-    <canvas ref={canvasRef} className="w-full h-full" />
+    <canvas ref={canvasRef} className="w-full h-full" style={{ minHeight: '120px' }} />
   );
 }
 
-// Turbo boost visualization with working spin (#12)
+// Turbo boost visualization — live updating with spool animation
 function TurboVisualization({ boostPsi, maxBoostPsi, throttle, accentColor, accentRgb }) {
   const percentage = Math.min(100, (boostPsi / maxBoostPsi) * 100);
-  const spinSpeed = boostPsi > 10 ? Math.max(0.1, 1 - (boostPsi / maxBoostPsi) * 0.8) : 0;
+  // Spin as soon as there's any boost; faster spin = more boost
+  const spinSpeed = boostPsi > 0.5 ? Math.max(0.08, 1.2 - (boostPsi / maxBoostPsi) * 1.1) : 0;
+  const isSpooling = boostPsi > 0.5;
 
   return (
     <div className="h-full flex flex-col items-center justify-center">
@@ -176,18 +209,18 @@ function TurboVisualization({ boostPsi, maxBoostPsi, throttle, accentColor, acce
         {[1, 2].map((turbo) => (
           <div key={turbo} className="relative">
             <div
-              className="w-20 h-20 rounded-full border-4 flex items-center justify-center"
+              className="w-20 h-20 rounded-full border-4 flex items-center justify-center transition-all duration-200"
               style={{
-                borderColor: boostPsi > 5 ? accentColor : 'rgba(255,255,255,0.2)',
-                backgroundColor: `rgba(${accentRgb}, ${boostPsi / maxBoostPsi * 0.3})`,
-                boxShadow: boostPsi > 5 ? `0 0 30px rgba(${accentRgb}, 0.5)` : 'none',
+                borderColor: isSpooling ? accentColor : 'rgba(255,255,255,0.2)',
+                backgroundColor: `rgba(${accentRgb}, ${(boostPsi / maxBoostPsi) * 0.3})`,
+                boxShadow: isSpooling ? `0 0 ${10 + percentage * 0.3}px rgba(${accentRgb}, ${0.2 + percentage * 0.005})` : 'none',
               }}
             >
               <div
                 className="w-8 h-8 rounded-full"
                 style={{
                   backgroundColor: accentColor,
-                  opacity: boostPsi > 5 ? 1 : 0.3,
+                  opacity: isSpooling ? 0.3 + (percentage / 100) * 0.7 : 0.2,
                   animation: spinSpeed > 0 ? `spin ${spinSpeed}s linear infinite` : 'none',
                 }}
               />
@@ -202,7 +235,7 @@ function TurboVisualization({ boostPsi, maxBoostPsi, throttle, accentColor, acce
       <div className="w-full max-w-[200px]">
         <div className="flex justify-between text-xs text-gray-500 mb-2">
           <span>0</span>
-          <span className="text-orange-400">{maxBoostPsi} PSI</span>
+          <span style={{ color: accentColor }}>{maxBoostPsi} PSI</span>
         </div>
         <div className="h-4 bg-white/5 rounded-full overflow-hidden">
           <div
@@ -210,16 +243,16 @@ function TurboVisualization({ boostPsi, maxBoostPsi, throttle, accentColor, acce
             style={{
               width: `${percentage}%`,
               background: `linear-gradient(90deg, ${accentColor}, #ff6b00)`,
-              boxShadow: `0 0 15px ${accentColor}`,
+              boxShadow: isSpooling ? `0 0 15px ${accentColor}` : 'none',
             }}
           />
         </div>
         <div className="text-center mt-4">
           <span
-            className="text-4xl font-mono font-light"
+            className="text-4xl font-mono font-light tabular-nums"
             style={{
               color: accentColor,
-              textShadow: `0 0 20px rgba(${accentRgb}, 0.5)`,
+              textShadow: isSpooling ? `0 0 20px rgba(${accentRgb}, 0.5)` : 'none',
             }}
           >
             {boostPsi.toFixed(1)}
@@ -239,6 +272,9 @@ export function PowertrainPage({ vehicle, simulation, accentColor, accentRgb }) 
   useEffect(() => {
     setIsVisible(true);
   }, []);
+
+  // M5: torque=orange, HP=red. 918: torque=cyan, HP=orange
+  const hpColor = vehicle.id === 'porsche918' ? '#ff6b00' : '#ff3366';
 
   const chartData = useMemo(() => torqueCurve.map((point) => ({
     rpm: point.rpm,
@@ -269,8 +305,8 @@ export function PowertrainPage({ vehicle, simulation, accentColor, accentRgb }) 
               </div>
               <div className="flex items-center gap-2">
                 <div
-                  className="w-3 h-3 rounded-full bg-orange-500"
-                  style={{ boxShadow: '0 0 10px #ff6b00' }}
+                  className="w-3 h-3 rounded-full"
+                  style={{ backgroundColor: hpColor, boxShadow: `0 0 10px ${hpColor}` }}
                 />
                 <span className="text-xs text-gray-400 font-light">Power (HP)</span>
               </div>
@@ -314,7 +350,7 @@ export function PowertrainPage({ vehicle, simulation, accentColor, accentRgb }) 
                   domain={[0, vehicle.engine.maxHorsepower * 1.1]}
                 />
 
-                <Tooltip content={<CustomTooltip accentColor={accentColor} />} />
+                <Tooltip content={<CustomTooltip accentColor={accentColor} hpColor={hpColor} />} />
 
                 <ReferenceLine
                   x={vehicle.engine.redline}
@@ -346,10 +382,10 @@ export function PowertrainPage({ vehicle, simulation, accentColor, accentRgb }) 
                   yAxisId="hp"
                   type="monotone"
                   dataKey="hp"
-                  stroke="#ff6b00"
+                  stroke={hpColor}
                   strokeWidth={3}
                   dot={false}
-                  style={{ filter: 'drop-shadow(0 0 6px #ff6b00)' }}
+                  style={{ filter: `drop-shadow(0 0 6px ${hpColor})` }}
                 />
               </ComposedChart>
             </ResponsiveContainer>

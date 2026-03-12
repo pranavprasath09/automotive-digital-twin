@@ -50,6 +50,11 @@ export function useSimulation(vehicle) {
 
   // Stable simulate function — no state in deps, reads from setState callback
   const simulate = useCallback(() => {
+    // Always schedule next frame first so errors can't kill the loop
+    if (isRunningRef.current) {
+      animationRef.current = requestAnimationFrame(simulate);
+    }
+
     const v = vehicleRef.current;
     if (!v) return;
 
@@ -151,10 +156,6 @@ export function useSimulation(vehicle) {
         boostPsi,
       };
     });
-
-    if (isRunningRef.current) {
-      animationRef.current = requestAnimationFrame(simulate);
-    }
   }, []); // No deps — reads everything from refs or setState callback
 
   useEffect(() => {

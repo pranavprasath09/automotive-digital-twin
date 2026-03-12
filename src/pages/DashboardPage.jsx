@@ -42,7 +42,7 @@ const TachometerFace = memo(function TachometerFace({ redline, accentColor }) {
 
       const innerPoint = polarToCartesian(angle, 72);
       const outerPoint = polarToCartesian(angle, 84);
-      const textPoint = polarToCartesian(angle, 58);
+      const textPoint = polarToCartesian(angle, 94);
 
       result.push({
         rpm: i,
@@ -119,44 +119,27 @@ const TachometerFace = memo(function TachometerFace({ redline, accentColor }) {
   );
 });
 
-// Animated needle only - updates via requestAnimationFrame
-function TachometerNeedle({ rpm, redline, accentColor }) {
-  const needleRef = useRef(null);
-  const animatedRpmRef = useRef(rpm);
-  const animationRef = useRef(null);
-
+// Needle — simple prop-driven SVG
+function TachometerNeedle({ rpm, redline }) {
   const startAngle = 135;
   const totalAngle = 270;
   const rpmRange = redline + 500;
+  const angleRad = ((startAngle + (rpm / rpmRange) * totalAngle) - 90) * (Math.PI / 180);
 
-  useEffect(() => {
-    const animate = () => {
-      const diff = rpm - animatedRpmRef.current;
-      animatedRpmRef.current += diff * 0.1;
-
-      const currentAngle = startAngle + (animatedRpmRef.current / rpmRange) * totalAngle;
-
-      if (needleRef.current) {
-        needleRef.current.setAttribute('transform', `rotate(${currentAngle}, 100, 100)`);
-      }
-
-      animationRef.current = requestAnimationFrame(animate);
-    };
-
-    animationRef.current = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(animationRef.current);
-  }, [rpm, rpmRange]);
+  const needleLen = 78;
+  const tipX = 100 + needleLen * Math.cos(angleRad);
+  const tipY = 100 + needleLen * Math.sin(angleRad);
 
   const isRedzone = rpm >= redline * 0.9;
   const needleColor = isRedzone ? '#ff3333' : '#ffffff';
 
   return (
-    <g ref={needleRef} transform={`rotate(${startAngle}, 100, 100)`}>
+    <g>
       <line
         x1="100"
         y1="100"
-        x2="100"
-        y2="22"
+        x2={tipX}
+        y2={tipY}
         stroke={needleColor}
         strokeWidth="3"
         strokeLinecap="round"
@@ -166,15 +149,15 @@ function TachometerNeedle({ rpm, redline, accentColor }) {
   );
 }
 
-// RPM Display - reads from ref to avoid extra RAF loop
+// RPM Display — centered in gauge, REDLINE below arc
 function TachometerDisplay({ rpm, redline, accentColor }) {
   return (
     <g>
       <text
         x="100"
-        y="140"
+        y="120"
         fill="#ffffff"
-        fontSize="24"
+        fontSize="22"
         fontFamily="monospace"
         fontWeight="bold"
         textAnchor="middle"
@@ -185,7 +168,7 @@ function TachometerDisplay({ rpm, redline, accentColor }) {
       </text>
       <text
         x="100"
-        y="156"
+        y="136"
         fill="rgba(255,255,255,0.5)"
         fontSize="9"
         fontFamily="system-ui"
@@ -196,7 +179,7 @@ function TachometerDisplay({ rpm, redline, accentColor }) {
       </text>
       <text
         x="100"
-        y="175"
+        y="192"
         fill="#ff3333"
         fontSize="8"
         fontFamily="monospace"

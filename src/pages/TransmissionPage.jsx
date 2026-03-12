@@ -75,9 +75,9 @@ function MechanicalGear({ x, y, radius, teeth, rotation, isActive, accentColor, 
 
 function AnimatedGearbox({ currentGear, totalGears, rpm, redline, accentColor, accentRgb }) {
   const canvasRef = useRef(null);
-  const animationRef = useRef(null);
-  const rotationRef = useRef(0);
+  const sizeRef = useRef({ width: 0, height: 0 });
 
+  // One-time setup: DPI scaling + ResizeObserver
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -91,108 +91,107 @@ function AnimatedGearbox({ currentGear, totalGears, rpm, redline, accentColor, a
       canvas.width = w * dpr;
       canvas.height = h * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      return { width: w, height: h };
+      sizeRef.current = { width: w, height: h };
     };
 
-    let { width, height } = setupCanvas();
+    setupCanvas();
 
-    // Handle resize (#14)
     const resizeObserver = new ResizeObserver(() => {
-      ({ width, height } = setupCanvas());
+      setupCanvas();
     });
     resizeObserver.observe(canvas);
 
-    const animate = () => {
-      ctx.clearRect(0, 0, width, height);
+    return () => resizeObserver.disconnect();
+  }, []);
 
-      const bgGradient = ctx.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, width / 2);
-      bgGradient.addColorStop(0, `rgba(${accentRgb}, 0.05)`);
-      bgGradient.addColorStop(1, 'transparent');
-      ctx.fillStyle = bgGradient;
-      ctx.fillRect(0, 0, width, height);
+  // Draw once per render (state changes at ~60fps from simulation RAF)
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const { width, height } = sizeRef.current;
+    if (!width || !height) return;
 
-      const rotationSpeed = (rpm / redline) * 0.15;
-      rotationRef.current += rotationSpeed;
+    ctx.clearRect(0, 0, width, height);
 
-      // Dynamic gear sizing based on canvas width (#14)
-      const maxGearRadius = Math.min(width / (totalGears * 2.4), height * 0.25);
-      const mainGearRadius = Math.max(20, maxGearRadius);
-      const spacing = mainGearRadius * 2.2;
-      const totalWidth = (totalGears - 1) * spacing;
-      const startX = width / 2 - totalWidth / 2;
+    const bgGradient = ctx.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, width / 2);
+    bgGradient.addColorStop(0, `rgba(${accentRgb}, 0.05)`);
+    bgGradient.addColorStop(1, 'transparent');
+    ctx.fillStyle = bgGradient;
+    ctx.fillRect(0, 0, width, height);
 
-      const gearConfigs = [];
-      for (let i = 0; i < totalGears; i++) {
-        const isActive = i + 1 === currentGear;
-        const sizeMultiplier = 1 - (i * 0.05);
-        const radius = mainGearRadius * sizeMultiplier;
-        const teeth = Math.floor(12 + i * 2);
+    // Time-based rotation instead of accumulating per-frame
+    const now = performance.now() / 1000;
+    const rotationSpeed = (rpm / redline) * 3;
+    const rotation = now * rotationSpeed;
 
-        gearConfigs.push({
-          x: startX + i * spacing,
-          y: height / 2,
-          radius,
-          teeth,
-          rotation: isActive ? rotationRef.current : rotationRef.current * 0.3,
-          isActive,
-          gear: i + 1,
-        });
-      }
+    const maxGearRadius = Math.min(width / (totalGears * 2.4), height * 0.25);
+    const mainGearRadius = Math.max(20, maxGearRadius);
+    const spacing = mainGearRadius * 2.2;
+    const totalWidth = (totalGears - 1) * spacing;
+    const startX = width / 2 - totalWidth / 2;
 
-      // Draw connecting shaft
-      ctx.beginPath();
-      ctx.moveTo(gearConfigs[0].x - mainGearRadius, height / 2);
-      ctx.lineTo(gearConfigs[totalGears - 1].x + mainGearRadius, height / 2);
-      ctx.strokeStyle = 'rgba(255,255,255,0.1)';
-      ctx.lineWidth = 8;
-      ctx.stroke();
+    const gearConfigs = [];
+    for (let i = 0; i < totalGears; i++) {
+      const isActive = i + 1 === currentGear;
+      const sizeMultiplier = 1 - (i * 0.05);
+      const radius = mainGearRadius * sizeMultiplier;
+      const teeth = Math.floor(12 + i * 2);
 
-      gearConfigs.forEach(config => {
-        MechanicalGear({
-          ...config,
-          accentColor,
-          accentRgb,
-          ctx,
-        });
+      gearConfigs.push({
+        x: startX + i * spacing,
+        y: height / 2,
+        radius,
+        teeth,
+        rotation: isActive ? rotation : rotation * 0.3,
+        isActive,
+        gear: i + 1,
       });
+    }
 
-      ctx.font = `bold ${Math.min(24, mainGearRadius * 0.6)}px Inter, system-ui`;
-      ctx.textAlign = 'center';
-      gearConfigs.forEach(config => {
-        ctx.fillStyle = config.isActive ? accentColor : 'rgba(255,255,255,0.3)';
-        if (config.isActive) {
-          ctx.shadowColor = accentColor;
-          ctx.shadowBlur = 15;
-        } else {
-          ctx.shadowBlur = 0;
-        }
-        ctx.fillText(config.gear.toString(), config.x, config.y + mainGearRadius + 45);
+    // Draw connecting shaft
+    ctx.beginPath();
+    ctx.moveTo(gearConfigs[0].x - mainGearRadius, height / 2);
+    ctx.lineTo(gearConfigs[totalGears - 1].x + mainGearRadius, height / 2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+    ctx.lineWidth = 8;
+    ctx.stroke();
+
+    gearConfigs.forEach(config => {
+      MechanicalGear({
+        ...config,
+        accentColor,
+        accentRgb,
+        ctx,
       });
+    });
 
-      const activeConfig = gearConfigs[currentGear - 1];
-      if (activeConfig) {
-        ctx.beginPath();
-        ctx.moveTo(activeConfig.x, activeConfig.y - mainGearRadius - 20);
-        ctx.lineTo(activeConfig.x - 15, activeConfig.y - mainGearRadius - 40);
-        ctx.lineTo(activeConfig.x + 15, activeConfig.y - mainGearRadius - 40);
-        ctx.closePath();
-        ctx.fillStyle = accentColor;
+    ctx.font = `bold ${Math.min(24, mainGearRadius * 0.6)}px Inter, system-ui`;
+    ctx.textAlign = 'center';
+    gearConfigs.forEach(config => {
+      ctx.fillStyle = config.isActive ? accentColor : 'rgba(255,255,255,0.3)';
+      if (config.isActive) {
         ctx.shadowColor = accentColor;
-        ctx.shadowBlur = 20;
-        ctx.fill();
+        ctx.shadowBlur = 15;
+      } else {
+        ctx.shadowBlur = 0;
       }
+      ctx.fillText(config.gear.toString(), config.x, config.y + mainGearRadius + 45);
+    });
 
-      animationRef.current = requestAnimationFrame(animate);
-    };
-
-    animate();
-
-    return () => {
-      resizeObserver.disconnect();
-      if (animationRef.current) {
-        cancelAnimationFrame(animationRef.current);
-      }
-    };
+    const activeConfig = gearConfigs[currentGear - 1];
+    if (activeConfig) {
+      ctx.beginPath();
+      ctx.moveTo(activeConfig.x, activeConfig.y - mainGearRadius - 20);
+      ctx.lineTo(activeConfig.x - 15, activeConfig.y - mainGearRadius - 40);
+      ctx.lineTo(activeConfig.x + 15, activeConfig.y - mainGearRadius - 40);
+      ctx.closePath();
+      ctx.fillStyle = accentColor;
+      ctx.shadowColor = accentColor;
+      ctx.shadowBlur = 20;
+      ctx.fill();
+    }
+    ctx.shadowBlur = 0;
   }, [currentGear, totalGears, rpm, redline, accentColor, accentRgb]);
 
   return (

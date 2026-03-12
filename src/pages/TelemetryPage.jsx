@@ -272,7 +272,7 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
           style={{ transitionDelay: '100ms' }}
         >
           {[
-            { key: 'torque', id: 'telem-torque', color: '#ff6b00', label: 'Torque', unit: 'Nm', max: vehicle.engine.maxTorque * 1.1, val: state.torque },
+            { key: 'torque', id: 'telem-torque', color: '#ff3366', label: 'Torque', unit: 'Nm', max: vehicle.engine.maxTorque * 1.1, val: state.torque },
             { key: 'hp', id: 'telem-hp', color: '#a855f7', label: 'Power', unit: 'HP', max: vehicle.engine.maxHorsepower * 1.1, val: state.horsepower },
             { key: 'throttle', id: 'telem-throttle', color: '#22c55e', label: 'Throttle', unit: '%', max: 100, val: state.throttle },
             { key: 'traction', id: 'telem-traction', color: state.traction < 85 ? '#ff6b00' : accentColor, label: 'Traction', unit: '%', max: 100, val: state.traction },
@@ -320,7 +320,7 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
               <span className="text-gray-500">Speed %</span>
             </div>
             <div className="flex items-center gap-2">
-              <div className="w-3 h-0.5 rounded-full bg-orange-400" />
+              <div className="w-3 h-0.5 rounded-full" style={{ backgroundColor: '#ff3366' }} />
               <span className="text-gray-500">Torque %</span>
             </div>
           </div>
@@ -359,11 +359,11 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
               <Line
                 type="monotone"
                 dataKey="torquePct"
-                stroke="#ff6b00"
+                stroke="#ff3366"
                 strokeWidth={2}
                 dot={false}
                 isAnimationActive={false}
-                style={{ filter: 'drop-shadow(0 0 4px #ff6b00)' }}
+                style={{ filter: 'drop-shadow(0 0 4px #ff3366)' }}
               />
             </ComposedChart>
           </ResponsiveContainer>
