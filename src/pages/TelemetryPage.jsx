@@ -11,6 +11,7 @@ import {
   ComposedChart,
 } from 'recharts';
 import { ThrottleSlider } from '../components/ThrottleSlider';
+import { SectionHeader } from '../components/SectionHeader';
 import {
   Activity,
   Gauge,
@@ -22,20 +23,8 @@ import {
   Flag,
 } from 'lucide-react';
 
-function SectionHeader({ title, icon: Icon, accentColor, accentRgb }) {
-  return (
-    <div className="flex items-center gap-3 mb-4">
-      <div
-        className="w-1 h-6 rounded-full"
-        style={{ backgroundColor: accentColor, boxShadow: `0 0 10px ${accentColor}` }}
-      />
-      <Icon className="w-4 h-4" style={{ color: accentColor, opacity: 0.7 }} />
-      <span className="text-xs text-gray-500 uppercase tracking-widest font-light">{title}</span>
-    </div>
-  );
-}
-
-function LiveMiniGraph({ data, dataKey, color, label, unit, maxValue, currentValue }) {
+function LiveMiniGraph({ data, dataKey, color, label, unit, maxValue, currentValue, id }) {
+  const gradientId = `telem-miniGrad-${id || dataKey}`;
   return (
     <div className="flex flex-col h-full">
       <div className="flex items-center justify-between mb-2">
@@ -54,7 +43,7 @@ function LiveMiniGraph({ data, dataKey, color, label, unit, maxValue, currentVal
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={data} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
             <defs>
-              <linearGradient id={`miniGrad-${dataKey}`} x1="0" y1="0" x2="0" y2="1">
+              <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="5%" stopColor={color} stopOpacity={0.3} />
                 <stop offset="95%" stopColor={color} stopOpacity={0} />
               </linearGradient>
@@ -64,7 +53,7 @@ function LiveMiniGraph({ data, dataKey, color, label, unit, maxValue, currentVal
               type="monotone"
               dataKey={dataKey}
               stroke={color}
-              fill={`url(#miniGrad-${dataKey})`}
+              fill={`url(#${gradientId})`}
               strokeWidth={2}
               isAnimationActive={false}
               style={{ filter: `drop-shadow(0 0 6px ${color})` }}
@@ -127,7 +116,6 @@ function LapTimer({ isRunning, accentColor, accentRgb }) {
         </button>
       </div>
 
-      {/* Current time */}
       <div
         className="text-4xl font-mono font-light text-center py-3"
         style={{ color: accentColor, textShadow: `0 0 30px rgba(${accentRgb}, 0.5)` }}
@@ -135,7 +123,6 @@ function LapTimer({ isRunning, accentColor, accentRgb }) {
         {formatTime(time)}
       </div>
 
-      {/* Best lap */}
       {bestLap && (
         <div className="flex items-center justify-center gap-2 py-2 mb-2">
           <Flag className="w-3 h-3 text-green-400" />
@@ -144,7 +131,6 @@ function LapTimer({ isRunning, accentColor, accentRgb }) {
         </div>
       )}
 
-      {/* Recent laps */}
       <div className="flex-1 overflow-auto space-y-1">
         {laps.slice().reverse().map((lap, i) => (
           <div
@@ -190,39 +176,48 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
   const { state, setThrottle } = simulation;
   const [history, setHistory] = useState([]);
   const [isVisible, setIsVisible] = useState(false);
+  const stateRef = useRef(state);
   const maxHistoryLength = 80;
+
+  // Keep ref in sync — no stale closures (#25)
+  stateRef.current = state;
 
   useEffect(() => {
     setIsVisible(true);
   }, []);
 
+  // Single stable interval — reads from ref, never recreated (#25)
   useEffect(() => {
     const interval = setInterval(() => {
+      const s = stateRef.current;
       setHistory((prev) => {
         const newEntry = {
           time: Date.now(),
-          rpm: state.rpm,
-          speed: state.speed,
-          torque: state.torque,
-          hp: state.horsepower,
-          throttle: state.throttle,
-          traction: state.traction,
+          rpm: s.rpm,
+          speed: s.speed,
+          torque: s.torque,
+          hp: s.horsepower,
+          throttle: s.throttle,
+          traction: s.traction,
+          // Normalized to percentage of max for visual comparison (#24)
+          rpmPct: (s.rpm / vehicle.engine.redline) * 100,
+          speedPct: (s.speed / vehicle.maxSpeed) * 100,
+          torquePct: (s.torque / vehicle.engine.maxTorque) * 100,
         };
         return [...prev.slice(-maxHistoryLength + 1), newEntry];
       });
     }, 80);
 
     return () => clearInterval(interval);
-  }, [state]);
+  }, [vehicle.engine.redline, vehicle.maxSpeed, vehicle.engine.maxTorque]);
 
   const powerToWeight = (state.horsepower / vehicle.weight * 1000).toFixed(1);
   const engineLoad = ((state.rpm / vehicle.engine.redline) * 100).toFixed(0);
 
   return (
-    <div className="h-full flex flex-col p-6 gap-4">
+    <div className="h-full overflow-hidden flex flex-col p-6 gap-4">
       {/* Top row - Hero metrics and mini graphs */}
       <div className="flex gap-4 h-[220px]">
-        {/* Hero center panel */}
         <div
           className={`flex-[3] rounded-2xl border p-6 flex items-center justify-center transition-all duration-700 ${
             isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
@@ -234,7 +229,6 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
           }}
         >
           <div className="flex items-center gap-16">
-            {/* RPM */}
             <div className="text-center">
               <div
                 className="text-7xl font-mono font-light tabular-nums leading-none"
@@ -245,13 +239,8 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
               <div className="text-xs text-gray-500 font-light mt-3 tracking-widest uppercase">RPM</div>
             </div>
 
-            {/* Divider */}
-            <div
-              className="w-px h-24"
-              style={{ backgroundColor: `rgba(${accentRgb}, 0.2)` }}
-            />
+            <div className="w-px h-24" style={{ backgroundColor: `rgba(${accentRgb}, 0.2)` }} />
 
-            {/* Speed */}
             <div className="text-center">
               <div
                 className="text-7xl font-mono font-light tabular-nums leading-none text-green-400"
@@ -262,13 +251,8 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
               <div className="text-xs text-gray-500 font-light mt-3 tracking-widest uppercase">km/h</div>
             </div>
 
-            {/* Divider */}
-            <div
-              className="w-px h-24"
-              style={{ backgroundColor: `rgba(${accentRgb}, 0.2)` }}
-            />
+            <div className="w-px h-24" style={{ backgroundColor: `rgba(${accentRgb}, 0.2)` }} />
 
-            {/* Gear */}
             <div className="text-center">
               <div
                 className="text-7xl font-mono font-light leading-none"
@@ -281,85 +265,39 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
           </div>
         </div>
 
-        {/* Mini live graphs */}
         <div
           className={`flex-[2] grid grid-cols-2 gap-3 transition-all duration-700 ${
             isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
           }`}
           style={{ transitionDelay: '100ms' }}
         >
-          <div
-            className="rounded-xl border p-3"
-            style={{
-              backgroundColor: 'rgba(255,255,255,0.03)',
-              borderColor: 'rgba(255,255,255,0.08)',
-            }}
-          >
-            <LiveMiniGraph
-              data={history}
-              dataKey="torque"
-              color="#ff6b00"
-              label="Torque"
-              unit="Nm"
-              maxValue={vehicle.engine.maxTorque * 1.1}
-              currentValue={state.torque}
-            />
-          </div>
-          <div
-            className="rounded-xl border p-3"
-            style={{
-              backgroundColor: 'rgba(255,255,255,0.03)',
-              borderColor: 'rgba(255,255,255,0.08)',
-            }}
-          >
-            <LiveMiniGraph
-              data={history}
-              dataKey="hp"
-              color="#a855f7"
-              label="Power"
-              unit="HP"
-              maxValue={vehicle.engine.maxHorsepower * 1.1}
-              currentValue={state.horsepower}
-            />
-          </div>
-          <div
-            className="rounded-xl border p-3"
-            style={{
-              backgroundColor: 'rgba(255,255,255,0.03)',
-              borderColor: 'rgba(255,255,255,0.08)',
-            }}
-          >
-            <LiveMiniGraph
-              data={history}
-              dataKey="throttle"
-              color="#22c55e"
-              label="Throttle"
-              unit="%"
-              maxValue={100}
-              currentValue={state.throttle}
-            />
-          </div>
-          <div
-            className="rounded-xl border p-3"
-            style={{
-              backgroundColor: 'rgba(255,255,255,0.03)',
-              borderColor: 'rgba(255,255,255,0.08)',
-            }}
-          >
-            <LiveMiniGraph
-              data={history}
-              dataKey="traction"
-              color={state.traction < 85 ? '#ff6b00' : accentColor}
-              label="Traction"
-              unit="%"
-              maxValue={100}
-              currentValue={state.traction}
-            />
-          </div>
+          {[
+            { key: 'torque', id: 'telem-torque', color: '#ff6b00', label: 'Torque', unit: 'Nm', max: vehicle.engine.maxTorque * 1.1, val: state.torque },
+            { key: 'hp', id: 'telem-hp', color: '#a855f7', label: 'Power', unit: 'HP', max: vehicle.engine.maxHorsepower * 1.1, val: state.horsepower },
+            { key: 'throttle', id: 'telem-throttle', color: '#22c55e', label: 'Throttle', unit: '%', max: 100, val: state.throttle },
+            { key: 'traction', id: 'telem-traction', color: state.traction < 85 ? '#ff6b00' : accentColor, label: 'Traction', unit: '%', max: 100, val: state.traction },
+          ].map(item => (
+            <div
+              key={item.key}
+              className="rounded-xl border p-3"
+              style={{ backgroundColor: 'rgba(255,255,255,0.03)', borderColor: 'rgba(255,255,255,0.08)' }}
+            >
+              <LiveMiniGraph
+                data={history}
+                dataKey={item.key}
+                color={item.color}
+                label={item.label}
+                unit={item.unit}
+                maxValue={item.max}
+                currentValue={item.val}
+                id={item.id}
+              />
+            </div>
+          ))}
         </div>
       </div>
 
-      {/* Middle row - Full width performance history */}
+      {/* Performance History — normalized to % of max (#24) */}
       <div
         className={`h-[200px] rounded-2xl border p-5 transition-all duration-700 ${
           isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
@@ -371,19 +309,19 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
         }}
       >
         <div className="flex items-center justify-between mb-3">
-          <SectionHeader title="Performance History" icon={TrendingUp} accentColor={accentColor} accentRgb={accentRgb} />
+          <SectionHeader title="Performance History" icon={TrendingUp} accentColor={accentColor} />
           <div className="flex items-center gap-6 text-xs">
             <div className="flex items-center gap-2">
               <div className="w-3 h-0.5 rounded-full" style={{ backgroundColor: accentColor }} />
-              <span className="text-gray-500">RPM</span>
+              <span className="text-gray-500">RPM %</span>
             </div>
             <div className="flex items-center gap-2">
               <div className="w-3 h-0.5 rounded-full bg-green-400" />
-              <span className="text-gray-500">Speed</span>
+              <span className="text-gray-500">Speed %</span>
             </div>
             <div className="flex items-center gap-2">
               <div className="w-3 h-0.5 rounded-full bg-orange-400" />
-              <span className="text-gray-500">Torque</span>
+              <span className="text-gray-500">Torque %</span>
             </div>
           </div>
         </div>
@@ -391,30 +329,27 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={history} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
               <defs>
-                <linearGradient id="rpmHistGrad" x1="0" y1="0" x2="0" y2="1">
+                <linearGradient id={`telem-rpmHistGrad-${vehicle.id}`} x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor={accentColor} stopOpacity={0.2} />
                   <stop offset="95%" stopColor={accentColor} stopOpacity={0} />
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
               <XAxis hide />
-              <YAxis yAxisId="rpm" domain={[0, vehicle.engine.redline * 1.1]} hide />
-              <YAxis yAxisId="speed" domain={[0, 400]} hide />
-              <YAxis yAxisId="torque" domain={[0, vehicle.engine.maxTorque * 1.1]} hide />
+              {/* Single shared 0-100% axis (#24) */}
+              <YAxis domain={[0, 100]} hide />
               <Area
-                yAxisId="rpm"
                 type="monotone"
-                dataKey="rpm"
+                dataKey="rpmPct"
                 stroke={accentColor}
-                fill="url(#rpmHistGrad)"
+                fill={`url(#telem-rpmHistGrad-${vehicle.id})`}
                 strokeWidth={2}
                 isAnimationActive={false}
                 style={{ filter: `drop-shadow(0 0 4px ${accentColor})` }}
               />
               <Line
-                yAxisId="speed"
                 type="monotone"
-                dataKey="speed"
+                dataKey="speedPct"
                 stroke="#22c55e"
                 strokeWidth={2}
                 dot={false}
@@ -422,9 +357,8 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
                 style={{ filter: 'drop-shadow(0 0 4px #22c55e)' }}
               />
               <Line
-                yAxisId="torque"
                 type="monotone"
-                dataKey="torque"
+                dataKey="torquePct"
                 stroke="#ff6b00"
                 strokeWidth={2}
                 dot={false}
@@ -438,7 +372,6 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
 
       {/* Bottom row - Data feeds and lap timer */}
       <div className="flex-1 flex gap-4">
-        {/* Engine Data */}
         <div
           className={`flex-1 rounded-2xl border p-5 transition-all duration-700 ${
             isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
@@ -449,7 +382,7 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
             transitionDelay: '300ms',
           }}
         >
-          <SectionHeader title="Engine Data" icon={Gauge} accentColor={accentColor} accentRgb={accentRgb} />
+          <SectionHeader title="Engine Data" icon={Gauge} accentColor={accentColor} />
           <div className="space-y-0">
             <DataFeed icon={Activity} label="Engine RPM" value={Math.round(state.rpm).toLocaleString()} unit="RPM" color={accentColor} large />
             <DataFeed icon={Zap} label="Power Output" value={Math.round(state.horsepower)} unit="HP" color="#ff6b00" />
@@ -459,7 +392,6 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
           </div>
         </div>
 
-        {/* Vehicle Data */}
         <div
           className={`flex-1 rounded-2xl border p-5 transition-all duration-700 ${
             isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
@@ -470,7 +402,7 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
             transitionDelay: '350ms',
           }}
         >
-          <SectionHeader title="Vehicle Data" icon={Radio} accentColor={accentColor} accentRgb={accentRgb} />
+          <SectionHeader title="Vehicle Data" icon={Radio} accentColor={accentColor} />
           <div className="space-y-0">
             <DataFeed icon={Gauge} label="Speed" value={Math.round(state.speed)} unit="km/h" color="#22c55e" large />
             <DataFeed icon={Activity} label="Current Gear" value={state.gear} unit={`/ ${vehicle.transmission.gears}`} />
@@ -480,7 +412,6 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
           </div>
         </div>
 
-        {/* Vehicle-specific data */}
         <div
           className={`flex-1 rounded-2xl border p-5 transition-all duration-700 ${
             isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
@@ -493,7 +424,7 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
         >
           {vehicle.id === 'porsche918' ? (
             <>
-              <SectionHeader title="Hybrid System" icon={Zap} accentColor={accentColor} accentRgb={accentRgb} />
+              <SectionHeader title="Hybrid System" icon={Zap} accentColor={accentColor} />
               <div className="space-y-0">
                 <DataFeed icon={Zap} label="Battery Charge" value={state.batteryCharge.toFixed(0)} unit="%" color="#00f5ff" large />
                 <DataFeed icon={Activity} label="Electric Power" value={Math.round(state.electricPower)} unit="kW" color="#00f5ff" />
@@ -504,7 +435,7 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
             </>
           ) : (
             <>
-              <SectionHeader title="Turbo System" icon={Gauge} accentColor={accentColor} accentRgb={accentRgb} />
+              <SectionHeader title="Turbo System" icon={Gauge} accentColor={accentColor} />
               <div className="space-y-0">
                 <DataFeed icon={Gauge} label="Boost Pressure" value={state.boostPsi.toFixed(1)} unit="PSI" color="#ff6b00" large />
                 <DataFeed icon={TrendingUp} label="Boost %" value={((state.boostPsi / vehicle.engine.maxBoostPsi) * 100).toFixed(0)} unit="%" color="#ff6b00" />
@@ -516,7 +447,6 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
           )}
         </div>
 
-        {/* Lap Timer */}
         <div
           className={`w-[200px] rounded-2xl border p-5 transition-all duration-700 ${
             isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
@@ -535,7 +465,6 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
         </div>
       </div>
 
-      {/* Throttle slider */}
       <div
         className={`transition-all duration-700 ${
           isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'

@@ -1,24 +1,67 @@
-import { useEffect, useRef, useMemo, useState } from 'react';
+import { useEffect, useRef, useState, useMemo } from 'react';
 import { ThrottleSlider } from '../components/ThrottleSlider';
-import { Activity, ArrowUp, RotateCw, Move3D, Gauge } from 'lucide-react';
+import { SectionHeader } from '../components/SectionHeader';
+import { Activity, ArrowDownUp, Move, Gauge } from 'lucide-react';
 
-function SectionHeader({ title, icon: Icon, accentColor, accentRgb }) {
-  return (
-    <div className="flex items-center gap-3 mb-4">
-      <div
-        className="w-1 h-6 rounded-full"
-        style={{ backgroundColor: accentColor, boxShadow: `0 0 10px ${accentColor}` }}
-      />
-      <Icon className="w-4 h-4" style={{ color: accentColor, opacity: 0.7 }} />
-      <span className="text-xs text-gray-500 uppercase tracking-widest font-light">{title}</span>
-    </div>
-  );
+// Physics-based suspension calculations
+function useSuspensionPhysics(vehicle, state) {
+  return useMemo(() => {
+    // Static weight distribution (#20)
+    // Porsche 918: mid-engine AWD → 43/57 front/rear
+    // BMW M5: front-engine RWD → 53/47 front/rear
+    const staticFront = vehicle.id === 'porsche918' ? 0.43 : 0.53;
+    const staticRear = 1 - staticFront;
+
+    // Weight transfer from acceleration
+    const acceleration = (state.throttle / 100) * (state.torque / vehicle.engine.maxTorque);
+    const braking = state.throttle === 0 && state.speed > 5 ? 0.3 : 0;
+
+    // Longitudinal weight transfer (accel shifts rear, braking shifts front)
+    const longTransfer = (acceleration * 0.15) - (braking * 0.2);
+    const frontWeight = Math.max(20, Math.min(80, (staticFront - longTransfer) * 100));
+    const rearWeight = 100 - frontWeight;
+
+    // Pitch angle: positive = nose up (acceleration), negative = nose down (braking)
+    const pitch = (acceleration * 3.5) - (braking * 5.0);
+
+    // Roll angle: derived from lateral acceleration estimate (#17)
+    const speedFactor = state.speed / vehicle.maxSpeed;
+    const lateralG = speedFactor * Math.sin(Date.now() / 3000) * 0.8;
+    const roll = lateralG * 4.0;
+
+    // Yaw rate: derived from speed and simulated steering input (#17)
+    const yawRate = lateralG * (state.speed / 100) * 15;
+
+    // Spring compression per corner (mm) — actually varies (#19)
+    const baseCompression = 10;
+    const accelCompression = acceleration * 20;
+
+    const fl = baseCompression + (braking * 15) - (accelCompression * 0.3) + (lateralG > 0 ? Math.abs(lateralG) * 10 : 0);
+    const fr = baseCompression + (braking * 15) - (accelCompression * 0.3) + (lateralG < 0 ? Math.abs(lateralG) * 10 : 0);
+    const rl = baseCompression - (braking * 5) + (accelCompression * 0.5) + (lateralG > 0 ? Math.abs(lateralG) * 8 : 0);
+    const rr = baseCompression - (braking * 5) + (accelCompression * 0.5) + (lateralG < 0 ? Math.abs(lateralG) * 8 : 0);
+
+    return {
+      frontWeight: Math.round(frontWeight),
+      rearWeight: Math.round(rearWeight),
+      pitch,
+      roll,
+      yawRate,
+      springs: {
+        fl: Math.max(2, fl),
+        fr: Math.max(2, fr),
+        rl: Math.max(2, rl),
+        rr: Math.max(2, rr),
+      },
+      lateralG,
+    };
+  }, [vehicle, state.throttle, state.torque, state.speed]);
 }
 
-function AnimatedCarVisualization({ throttle, speed, suspensionData, accentColor, accentRgb }) {
+// Animated car with springs that compress/expand (#19), proper RAF cleanup (#18)
+function AnimatedCarVisualization({ vehicle, state, suspension, accentColor, accentRgb }) {
   const canvasRef = useRef(null);
   const animationRef = useRef(null);
-  const timeRef = useRef(0);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -27,373 +70,207 @@ function AnimatedCarVisualization({ throttle, speed, suspensionData, accentColor
     const ctx = canvas.getContext('2d');
     const dpr = window.devicePixelRatio || 1;
 
-    canvas.width = canvas.offsetWidth * dpr;
-    canvas.height = canvas.offsetHeight * dpr;
+    const displayWidth = canvas.offsetWidth;
+    const displayHeight = canvas.offsetHeight;
+    canvas.width = displayWidth * dpr;
+    canvas.height = displayHeight * dpr;
     ctx.scale(dpr, dpr);
 
-    const width = canvas.offsetWidth;
-    const height = canvas.offsetHeight;
+    const width = displayWidth;
+    const height = displayHeight;
 
-    const animate = () => {
-      timeRef.current += 0.016;
+    const draw = () => {
       ctx.clearRect(0, 0, width, height);
 
-      // Car dimensions - much larger
-      const carWidth = width * 0.35;
-      const carHeight = height * 0.7;
-      const carX = width / 2 - carWidth / 2;
-      const carY = height / 2 - carHeight / 2;
+      const carCenterX = width / 2;
+      const carCenterY = height / 2;
+      const carWidth = Math.min(width * 0.5, 260);
+      const carHeight = carWidth * 0.55;
 
-      // Background glow
-      const bgGradient = ctx.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, height / 2);
-      bgGradient.addColorStop(0, `rgba(${accentRgb}, 0.05)`);
-      bgGradient.addColorStop(1, 'transparent');
-      ctx.fillStyle = bgGradient;
-      ctx.fillRect(0, 0, width, height);
+      // Draw car body with pitch tilt
+      ctx.save();
+      ctx.translate(carCenterX, carCenterY);
+      ctx.rotate((suspension.pitch * Math.PI) / 180 * 0.3);
 
-      // Draw car body outline
+      // Car body
+      ctx.beginPath();
+      ctx.roundRect(-carWidth / 2, -carHeight / 2, carWidth, carHeight, 15);
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
       ctx.strokeStyle = `rgba(${accentRgb}, 0.3)`;
       ctx.lineWidth = 2;
-      ctx.fillStyle = 'rgba(255,255,255,0.02)';
-
-      // Main body
-      ctx.beginPath();
-      ctx.roundRect(carX, carY, carWidth, carHeight, 30);
       ctx.fill();
       ctx.stroke();
 
-      // Cockpit area
-      const cockpitY = carY + carHeight * 0.35;
-      const cockpitHeight = carHeight * 0.25;
+      // Cockpit
       ctx.beginPath();
-      ctx.roundRect(carX + carWidth * 0.15, cockpitY, carWidth * 0.7, cockpitHeight, 15);
-      ctx.fillStyle = 'rgba(255,255,255,0.03)';
+      ctx.roundRect(-carWidth * 0.25, -carHeight * 0.3, carWidth * 0.5, carHeight * 0.6, 8);
+      ctx.fillStyle = `rgba(${accentRgb}, 0.08)`;
       ctx.fill();
-      ctx.strokeStyle = `rgba(${accentRgb}, 0.15)`;
-      ctx.stroke();
 
-      // Front grille lines
-      for (let i = 0; i < 3; i++) {
+      // Grille lines
+      for (let i = 0; i < 4; i++) {
         ctx.beginPath();
-        ctx.moveTo(carX + carWidth * 0.2, carY + 25 + i * 12);
-        ctx.lineTo(carX + carWidth * 0.8, carY + 25 + i * 12);
-        ctx.strokeStyle = `rgba(${accentRgb}, 0.2)`;
+        ctx.moveTo(carWidth / 2 - 10, -carHeight * 0.25 + i * 10);
+        ctx.lineTo(carWidth / 2 + 5, -carHeight * 0.25 + i * 10);
+        ctx.strokeStyle = `rgba(${accentRgb}, 0.3)`;
+        ctx.lineWidth = 1;
         ctx.stroke();
       }
 
-      // Calculate spring bounce based on load
-      const bounceAmplitude = throttle * 0.03;
-      const bouncePhase = timeRef.current * 8;
+      ctx.restore();
 
-      // Wheel configurations
-      const wheelWidth = carWidth * 0.22;
-      const wheelHeight = carHeight * 0.12;
-      const springHeight = carHeight * 0.18;
-
+      // Corner positions
       const corners = [
-        {
-          x: carX - wheelWidth * 0.3,
-          y: carY + carHeight * 0.08,
-          load: suspensionData.frontLeft.load,
-          compression: suspensionData.frontLeft.compression,
-          label: 'FL',
-          bounce: Math.sin(bouncePhase) * bounceAmplitude * (1 - throttle / 200)
-        },
-        {
-          x: carX + carWidth - wheelWidth * 0.7,
-          y: carY + carHeight * 0.08,
-          load: suspensionData.frontRight.load,
-          compression: suspensionData.frontRight.compression,
-          label: 'FR',
-          bounce: Math.sin(bouncePhase + 0.2) * bounceAmplitude * (1 - throttle / 200)
-        },
-        {
-          x: carX - wheelWidth * 0.3,
-          y: carY + carHeight - wheelHeight - carHeight * 0.08,
-          load: suspensionData.rearLeft.load,
-          compression: suspensionData.rearLeft.compression,
-          label: 'RL',
-          bounce: Math.sin(bouncePhase + 0.4) * bounceAmplitude * (1 + throttle / 200)
-        },
-        {
-          x: carX + carWidth - wheelWidth * 0.7,
-          y: carY + carHeight - wheelHeight - carHeight * 0.08,
-          load: suspensionData.rearRight.load,
-          compression: suspensionData.rearRight.compression,
-          label: 'RR',
-          bounce: Math.sin(bouncePhase + 0.6) * bounceAmplitude * (1 + throttle / 200)
-        },
+        { label: 'FL', x: carCenterX - carWidth / 2 - 40, y: carCenterY - carHeight / 2 - 20, spring: suspension.springs.fl },
+        { label: 'FR', x: carCenterX + carWidth / 2 + 40, y: carCenterY - carHeight / 2 - 20, spring: suspension.springs.fr },
+        { label: 'RL', x: carCenterX - carWidth / 2 - 40, y: carCenterY + carHeight / 2 + 20, spring: suspension.springs.rl },
+        { label: 'RR', x: carCenterX + carWidth / 2 + 40, y: carCenterY + carHeight / 2 + 20, spring: suspension.springs.rr },
       ];
 
-      // Draw springs and wheels
-      corners.forEach((corner, i) => {
-        const isRear = i >= 2;
-        const loadIntensity = corner.load / (suspensionData.frontLeft.load + suspensionData.rearLeft.load) * 2;
-        const springCompress = corner.compression / 100;
-
-        // Animated spring
-        const springX = corner.x + wheelWidth / 2;
-        const springTop = corner.y - springHeight - 10 + corner.bounce * 10;
-        const springBottom = corner.y + corner.bounce * 5;
-        const actualSpringHeight = springBottom - springTop;
+      // Draw springs that compress/expand (#19)
+      corners.forEach(corner => {
+        const maxCompression = 40;
+        const compressionNorm = Math.min(1, corner.spring / maxCompression);
+        const springHeight = 50 - compressionNorm * 25;
         const coils = 5;
+        const coilSpacing = springHeight / coils;
 
+        // Connection line
         ctx.beginPath();
-        ctx.moveTo(springX - 8, springTop);
-        for (let c = 0; c <= coils; c++) {
-          const progress = c / coils;
-          const y = springTop + progress * actualSpringHeight;
-          const xOffset = (c % 2 === 0 ? -1 : 1) * (8 + springCompress * 4);
-          if (c === 0) {
-            ctx.lineTo(springX + xOffset, y);
-          } else {
-            ctx.lineTo(springX + xOffset, y);
-          }
-        }
-        ctx.lineTo(springX, springBottom);
-        ctx.strokeStyle = loadIntensity > 0.55 ? '#ff6b00' : accentColor;
-        ctx.lineWidth = 3;
+        ctx.moveTo(corner.x, corner.y);
+        ctx.lineTo(corner.x > carCenterX ? carCenterX + carWidth / 2 : carCenterX - carWidth / 2, corner.y);
+        ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+        ctx.lineWidth = 1;
         ctx.stroke();
 
-        // Spring glow
-        if (loadIntensity > 0.5) {
-          ctx.shadowColor = loadIntensity > 0.55 ? '#ff6b00' : accentColor;
-          ctx.shadowBlur = 15;
-          ctx.stroke();
-          ctx.shadowBlur = 0;
-        }
-
-        // Wheel with animated position
-        const wheelY = corner.y + corner.bounce * 8;
-        ctx.fillStyle = `rgba(${accentRgb}, ${0.2 + loadIntensity * 0.3})`;
-        ctx.strokeStyle = loadIntensity > 0.55 ? '#ff6b00' : accentColor;
-        ctx.lineWidth = 2;
-
+        // Zigzag coils
         ctx.beginPath();
-        ctx.roundRect(corner.x, wheelY, wheelWidth, wheelHeight, 8);
-        ctx.fill();
-        ctx.shadowColor = loadIntensity > 0.55 ? '#ff6b00' : accentColor;
-        ctx.shadowBlur = 10 + loadIntensity * 15;
+        const springStartY = corner.y - springHeight / 2;
+        const zigzagWidth = 12;
+        ctx.moveTo(corner.x, springStartY);
+        for (let i = 0; i < coils; i++) {
+          const y1 = springStartY + i * coilSpacing + coilSpacing * 0.5;
+          const y2 = springStartY + (i + 1) * coilSpacing;
+          const direction = i % 2 === 0 ? 1 : -1;
+          ctx.lineTo(corner.x + zigzagWidth * direction, y1);
+          ctx.lineTo(corner.x, y2);
+        }
+        const springColor = compressionNorm > 0.7 ? '#ff6b00' : compressionNorm > 0.4 ? '#ffcc00' : accentColor;
+        ctx.strokeStyle = springColor;
+        ctx.lineWidth = 2.5;
+        ctx.shadowColor = springColor;
+        ctx.shadowBlur = 8;
         ctx.stroke();
         ctx.shadowBlur = 0;
 
-        // Load percentage on wheel
-        ctx.font = 'bold 14px Inter, system-ui';
-        ctx.fillStyle = 'white';
+        // Value
+        ctx.font = 'bold 14px monospace';
+        ctx.fillStyle = springColor;
         ctx.textAlign = 'center';
-        ctx.fillText(`${Math.round(corner.compression)}%`, corner.x + wheelWidth / 2, wheelY + wheelHeight / 2 + 5);
-      });
-
-      // Draw force vectors (weight transfer arrows)
-      if (throttle > 5) {
-        const arrowLength = throttle * 0.8;
-        const centerX = width / 2;
-        const centerY = height / 2;
-
-        // Draw weight transfer arrow (rear)
-        ctx.beginPath();
-        ctx.moveTo(centerX, centerY);
-        ctx.lineTo(centerX, centerY + arrowLength);
-        ctx.strokeStyle = '#ff6b00';
-        ctx.lineWidth = 3;
-        ctx.shadowColor = '#ff6b00';
-        ctx.shadowBlur = 10;
-        ctx.stroke();
-
-        // Arrow head
-        ctx.beginPath();
-        ctx.moveTo(centerX, centerY + arrowLength + 10);
-        ctx.lineTo(centerX - 8, centerY + arrowLength - 5);
-        ctx.lineTo(centerX + 8, centerY + arrowLength - 5);
-        ctx.closePath();
-        ctx.fillStyle = '#ff6b00';
-        ctx.fill();
-        ctx.shadowBlur = 0;
+        ctx.fillText(`${corner.spring.toFixed(0)}mm`, corner.x, corner.y + springHeight / 2 + 20);
 
         // Label
-        ctx.font = '12px Inter, system-ui';
+        ctx.font = '11px system-ui';
+        ctx.fillStyle = 'rgba(255,255,255,0.5)';
+        ctx.fillText(corner.label, corner.x, corner.y - springHeight / 2 - 10);
+
+        // Wheel
+        ctx.beginPath();
+        ctx.arc(corner.x, corner.y, 16, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.1)';
+        ctx.strokeStyle = `rgba(${accentRgb}, 0.3)`;
+        ctx.lineWidth = 2;
+        ctx.fill();
+        ctx.stroke();
+      });
+
+      // Weight transfer arrows
+      const arrowSize = 15;
+      if (state.throttle > 20) {
+        ctx.beginPath();
+        ctx.moveTo(carCenterX, carCenterY + carHeight / 2 + 35);
+        ctx.lineTo(carCenterX - arrowSize, carCenterY + carHeight / 2 + 25);
+        ctx.lineTo(carCenterX + arrowSize, carCenterY + carHeight / 2 + 25);
+        ctx.closePath();
+        ctx.fillStyle = accentColor;
+        ctx.shadowColor = accentColor;
+        ctx.shadowBlur = 12;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      } else if (state.throttle === 0 && state.speed > 5) {
+        ctx.beginPath();
+        ctx.moveTo(carCenterX, carCenterY - carHeight / 2 - 35);
+        ctx.lineTo(carCenterX - arrowSize, carCenterY - carHeight / 2 - 25);
+        ctx.lineTo(carCenterX + arrowSize, carCenterY - carHeight / 2 - 25);
+        ctx.closePath();
         ctx.fillStyle = '#ff6b00';
-        ctx.textAlign = 'center';
-        ctx.fillText('WEIGHT TRANSFER', centerX, centerY + arrowLength + 30);
+        ctx.shadowColor = '#ff6b00';
+        ctx.shadowBlur = 12;
+        ctx.fill();
+        ctx.shadowBlur = 0;
       }
 
-      // Center of gravity
-      const cogX = width / 2;
-      const cogY = height / 2 + (throttle / 100) * 30;
-
-      ctx.beginPath();
-      ctx.arc(cogX, cogY, 12, 0, Math.PI * 2);
-      ctx.fillStyle = accentColor;
-      ctx.shadowColor = accentColor;
-      ctx.shadowBlur = 20;
-      ctx.fill();
-      ctx.shadowBlur = 0;
-
-      ctx.font = 'bold 8px Inter, system-ui';
-      ctx.fillStyle = '#0a0a0f';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('CoG', cogX, cogY);
-
-      animationRef.current = requestAnimationFrame(animate);
+      animationRef.current = requestAnimationFrame(draw);
     };
 
-    animate();
+    animationRef.current = requestAnimationFrame(draw);
 
+    // Proper cleanup on every re-render (#18)
     return () => {
       if (animationRef.current) {
         cancelAnimationFrame(animationRef.current);
       }
     };
-  }, [throttle, speed, suspensionData, accentColor, accentRgb]);
+  }, [vehicle, state, suspension, accentColor, accentRgb]);
 
   return <canvas ref={canvasRef} className="w-full h-full" />;
 }
 
-function DynamicsDial({ label, value, max, unit, icon: Icon, accentColor, accentRgb }) {
-  const normalizedValue = Math.abs(value) / max;
-  const rotation = value;
-
-  return (
-    <div className="flex flex-col items-center">
-      <div className="text-xs text-gray-500 uppercase tracking-widest font-light mb-3 flex items-center gap-2">
-        <Icon className="w-3.5 h-3.5 opacity-60" style={{ color: accentColor }} />
-        {label}
-      </div>
-
-      {/* Large dial */}
-      <div className="relative">
-        <svg width="140" height="140" viewBox="0 0 140 140">
-          {/* Background circle */}
-          <circle
-            cx="70"
-            cy="70"
-            r="60"
-            fill="none"
-            stroke="rgba(255,255,255,0.06)"
-            strokeWidth="4"
-          />
-
-          {/* Tick marks */}
-          {[-60, -30, 0, 30, 60].map((angle) => (
-            <line
-              key={angle}
-              x1={70 + Math.cos((angle - 90) * Math.PI / 180) * 48}
-              y1={70 + Math.sin((angle - 90) * Math.PI / 180) * 48}
-              x2={70 + Math.cos((angle - 90) * Math.PI / 180) * 56}
-              y2={70 + Math.sin((angle - 90) * Math.PI / 180) * 56}
-              stroke="rgba(255,255,255,0.2)"
-              strokeWidth="2"
-            />
-          ))}
-
-          {/* Horizon line */}
-          <line
-            x1="20"
-            y1="70"
-            x2="120"
-            y2="70"
-            stroke={`rgba(${accentRgb}, 0.3)`}
-            strokeWidth="1"
-            strokeDasharray="4,4"
-          />
-
-          {/* Moving indicator bar */}
-          <g transform={`rotate(${rotation}, 70, 70)`}>
-            <rect
-              x="25"
-              y="68"
-              width="90"
-              height="4"
-              rx="2"
-              fill={accentColor}
-              filter={`drop-shadow(0 0 8px ${accentColor})`}
-            />
-            <circle
-              cx="70"
-              cy="70"
-              r="8"
-              fill={accentColor}
-              filter={`drop-shadow(0 0 10px ${accentColor})`}
-            />
-          </g>
-        </svg>
-
-        {/* Value display */}
-        <div className="absolute inset-0 flex items-center justify-center pt-16">
-          <div className="text-center">
-            <span
-              className="text-3xl font-mono font-light"
-              style={{ color: accentColor, textShadow: `0 0 20px rgba(${accentRgb}, 0.5)` }}
-            >
-              {value.toFixed(1)}
-            </span>
-            <span className="text-sm text-gray-500 ml-1">{unit}</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function SpringCompression({ corner, label, accentColor, accentRgb }) {
-  const { compression, load } = corner;
-  const isHighLoad = compression > 60;
+// SVG Dial for pitch/roll/yaw (#17)
+function DynamicsDial({ value, maxValue, label, unit, accentColor, accentRgb }) {
+  const normalizedAngle = (value / maxValue) * 90;
+  const radius = 45;
 
   return (
     <div
-      className="rounded-xl p-4 border flex flex-col"
+      className="rounded-2xl border p-4 flex flex-col items-center"
       style={{
-        backgroundColor: 'rgba(255,255,255,0.02)',
-        borderColor: isHighLoad ? 'rgba(255,107,0,0.3)' : 'rgba(255,255,255,0.06)',
+        backgroundColor: 'rgba(255,255,255,0.03)',
+        borderColor: 'rgba(255,255,255,0.08)',
       }}
     >
-      <div className="text-[10px] text-gray-500 uppercase tracking-widest font-light mb-2">{label}</div>
-
-      {/* Vertical spring visualization */}
-      <div className="flex-1 flex items-center gap-3">
-        <div className="relative w-8 h-full min-h-[80px] bg-white/[0.03] rounded-lg overflow-hidden">
-          {/* Compression fill */}
-          <div
-            className="absolute bottom-0 left-0 right-0 rounded-lg transition-all duration-150"
+      <span className="text-xs text-gray-500 uppercase tracking-widest font-light mb-3">{label}</span>
+      <svg width="100" height="100" viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r={radius} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="6" />
+        <line x1="15" y1="50" x2="85" y2="50" stroke="rgba(255,255,255,0.1)" strokeWidth="1" strokeDasharray="4 4" />
+        <g transform={`rotate(${normalizedAngle}, 50, 50)`}>
+          <line
+            x1="50"
+            y1="50"
+            x2="50"
+            y2="10"
+            stroke={Math.abs(value) > maxValue * 0.6 ? '#ff6b00' : accentColor}
+            strokeWidth="3"
+            strokeLinecap="round"
             style={{
-              height: `${compression}%`,
-              backgroundColor: isHighLoad ? '#ff6b00' : accentColor,
-              boxShadow: `0 0 15px ${isHighLoad ? '#ff6b00' : accentColor}`,
+              filter: `drop-shadow(0 0 4px ${Math.abs(value) > maxValue * 0.6 ? '#ff6b00' : accentColor})`,
+              transition: 'all 0.15s ease-out',
             }}
           />
-
-          {/* Spring coil lines */}
-          <svg className="absolute inset-0 w-full h-full" preserveAspectRatio="none">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <path
-                key={i}
-                d={`M 4 ${20 + i * 15}% Q 16 ${15 + i * 15}%, 28 ${20 + i * 15}%`}
-                fill="none"
-                stroke="rgba(255,255,255,0.15)"
-                strokeWidth="1.5"
-              />
-            ))}
-          </svg>
-        </div>
-
-        <div className="flex-1 space-y-2">
-          <div>
-            <div className="text-xs text-gray-600">Compress</div>
-            <div
-              className="text-lg font-mono font-light"
-              style={{ color: isHighLoad ? '#ff6b00' : accentColor }}
-            >
-              {compression.toFixed(0)}%
-            </div>
-          </div>
-          <div>
-            <div className="text-xs text-gray-600">Load</div>
-            <div className="text-lg font-mono font-light text-white">
-              {load.toFixed(0)} kg
-            </div>
-          </div>
-        </div>
+        </g>
+        <circle cx="50" cy="50" r="4" fill={accentColor} />
+      </svg>
+      <div className="flex items-center gap-1 mt-2">
+        <span
+          className="text-lg font-mono font-light"
+          style={{
+            color: Math.abs(value) > maxValue * 0.6 ? '#ff6b00' : accentColor,
+            textShadow: `0 0 10px rgba(${accentRgb}, 0.4)`,
+          }}
+        >
+          {value.toFixed(1)}
+        </span>
+        <span className="text-xs text-gray-500">{unit}</span>
       </div>
     </div>
   );
@@ -402,52 +279,18 @@ function SpringCompression({ corner, label, accentColor, accentRgb }) {
 export function SuspensionPage({ vehicle, simulation, accentColor, accentRgb }) {
   const { state, setThrottle } = simulation;
   const [isVisible, setIsVisible] = useState(false);
+  const suspension = useSuspensionPhysics(vehicle, state);
 
   useEffect(() => {
     setIsVisible(true);
   }, []);
 
-  // Calculate suspension dynamics
-  const suspensionData = useMemo(() => {
-    const acceleration = state.throttle / 100;
-    const baseWeight = vehicle.weight / 4;
-
-    const longitudinalTransfer = acceleration * vehicle.weight * 0.15;
-
-    const frontLeft = {
-      load: baseWeight - longitudinalTransfer / 2,
-      compression: 30 + (1 - acceleration) * 20,
-    };
-    const frontRight = {
-      load: baseWeight - longitudinalTransfer / 2,
-      compression: 30 + (1 - acceleration) * 20,
-    };
-    const rearLeft = {
-      load: baseWeight + longitudinalTransfer / 2,
-      compression: 30 + acceleration * 40,
-    };
-    const rearRight = {
-      load: baseWeight + longitudinalTransfer / 2,
-      compression: 30 + acceleration * 40,
-    };
-
-    const pitch = -acceleration * 5;
-    const roll = 0;
-    const yaw = 0;
-
-    return { frontLeft, frontRight, rearLeft, rearRight, pitch, roll, yaw };
-  }, [state.throttle, vehicle.weight]);
-
-  const frontWeight = (50 - state.throttle * 0.15);
-  const rearWeight = (50 + state.throttle * 0.15);
-
   return (
-    <div className="h-full flex flex-col p-6 gap-4">
-      {/* Main row */}
+    <div className="h-full overflow-hidden flex flex-col p-6 gap-4">
       <div className="flex-1 flex gap-4">
-        {/* Left - Large car visualization */}
+        {/* Main car visualization */}
         <div
-          className={`flex-[5] rounded-2xl border overflow-hidden transition-all duration-700 ${
+          className={`flex-[6] rounded-2xl border overflow-hidden transition-all duration-700 ${
             isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
           }`}
           style={{
@@ -457,189 +300,168 @@ export function SuspensionPage({ vehicle, simulation, accentColor, accentRgb }) 
           }}
         >
           <div className="h-full flex flex-col p-6">
-            <SectionHeader title="Weight Transfer Visualization" icon={Activity} accentColor={accentColor} accentRgb={accentRgb} />
-
+            <SectionHeader title="Suspension & Weight Transfer" icon={Activity} accentColor={accentColor} />
             <div className="flex-1">
               <AnimatedCarVisualization
-                throttle={state.throttle}
-                speed={state.speed}
-                suspensionData={suspensionData}
+                vehicle={vehicle}
+                state={state}
+                suspension={suspension}
                 accentColor={accentColor}
                 accentRgb={accentRgb}
               />
             </div>
-
-            {/* Weight distribution bar */}
-            <div className="mt-4">
-              <div className="flex justify-between text-xs text-gray-500 font-light tracking-wide mb-2">
-                <span>Front {frontWeight.toFixed(1)}%</span>
-                <span>Rear {rearWeight.toFixed(1)}%</span>
-              </div>
-              <div className="h-3 bg-white/[0.06] rounded-full flex overflow-hidden">
-                <div
-                  className="h-full transition-all duration-150"
-                  style={{
-                    width: `${frontWeight}%`,
-                    backgroundColor: accentColor,
-                    boxShadow: `0 0 10px ${accentColor}`,
-                  }}
-                />
-                <div
-                  className="h-full transition-all duration-150"
-                  style={{
-                    width: `${rearWeight}%`,
-                    backgroundColor: '#ff6b00',
-                    boxShadow: '0 0 10px #ff6b00',
-                  }}
-                />
-              </div>
-            </div>
           </div>
         </div>
 
-        {/* Center - Dynamics dials */}
-        <div
-          className={`w-[200px] flex flex-col gap-4 transition-all duration-700 ${
-            isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
-          }`}
-          style={{ transitionDelay: '100ms' }}
-        >
-          {/* Pitch */}
+        {/* Right panel */}
+        <div className="flex-[4] flex flex-col gap-4">
+          {/* Weight distribution (#20) */}
           <div
-            className="flex-1 rounded-2xl border p-4 flex items-center justify-center"
+            className={`rounded-2xl border p-6 transition-all duration-700 ${
+              isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
+            }`}
             style={{
               backgroundColor: 'rgba(255,255,255,0.03)',
               borderColor: 'rgba(255,255,255,0.08)',
+              transitionDelay: '100ms',
             }}
           >
-            <DynamicsDial
-              label="Pitch"
-              value={suspensionData.pitch}
-              max={10}
-              unit="deg"
-              icon={ArrowUp}
-              accentColor={accentColor}
-              accentRgb={accentRgb}
-            />
-          </div>
+            <SectionHeader title="Weight Distribution" icon={ArrowDownUp} accentColor={accentColor} />
 
-          {/* Roll */}
-          <div
-            className="flex-1 rounded-2xl border p-4 flex items-center justify-center"
-            style={{
-              backgroundColor: 'rgba(255,255,255,0.03)',
-              borderColor: 'rgba(255,255,255,0.08)',
-            }}
-          >
-            <DynamicsDial
-              label="Roll"
-              value={suspensionData.roll}
-              max={10}
-              unit="deg"
-              icon={RotateCw}
-              accentColor={accentColor}
-              accentRgb={accentRgb}
-            />
-          </div>
+            <div className="flex items-center gap-4">
+              <div className="flex-1 text-center">
+                <div
+                  className="text-4xl font-mono font-light"
+                  style={{ color: accentColor, textShadow: `0 0 20px rgba(${accentRgb}, 0.4)` }}
+                >
+                  {suspension.frontWeight}%
+                </div>
+                <div className="text-xs text-gray-500 mt-2 uppercase tracking-widest">Front</div>
+              </div>
 
-          {/* Yaw */}
-          <div
-            className="flex-1 rounded-2xl border p-4 flex items-center justify-center"
-            style={{
-              backgroundColor: 'rgba(255,255,255,0.03)',
-              borderColor: 'rgba(255,255,255,0.08)',
-            }}
-          >
-            <DynamicsDial
-              label="Yaw"
-              value={suspensionData.yaw}
-              max={10}
-              unit="deg"
-              icon={Move3D}
-              accentColor={accentColor}
-              accentRgb={accentRgb}
-            />
-          </div>
-        </div>
-
-        {/* Right - Spring compressions */}
-        <div
-          className={`flex-[3] flex flex-col gap-4 transition-all duration-700 ${
-            isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
-          }`}
-          style={{ transitionDelay: '200ms' }}
-        >
-          <SectionHeader title="Spring Compression" icon={Gauge} accentColor={accentColor} accentRgb={accentRgb} />
-
-          <div className="grid grid-cols-2 gap-3 flex-1">
-            <SpringCompression
-              corner={suspensionData.frontLeft}
-              label="Front Left"
-              accentColor={accentColor}
-              accentRgb={accentRgb}
-            />
-            <SpringCompression
-              corner={suspensionData.frontRight}
-              label="Front Right"
-              accentColor={accentColor}
-              accentRgb={accentRgb}
-            />
-            <SpringCompression
-              corner={suspensionData.rearLeft}
-              label="Rear Left"
-              accentColor={accentColor}
-              accentRgb={accentRgb}
-            />
-            <SpringCompression
-              corner={suspensionData.rearRight}
-              label="Rear Right"
-              accentColor={accentColor}
-              accentRgb={accentRgb}
-            />
-          </div>
-
-          {/* Traction */}
-          <div
-            className="rounded-2xl border p-4"
-            style={{
-              backgroundColor: `rgba(${state.traction < 75 ? '255,51,51' : state.traction < 90 ? '255,107,0' : '34,197,94'}, 0.06)`,
-              borderColor: `rgba(${state.traction < 75 ? '255,51,51' : state.traction < 90 ? '255,107,0' : '34,197,94'}, 0.15)`,
-            }}
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="text-xs text-gray-500 uppercase tracking-widest font-light mb-1">Traction</div>
-                <div className="h-2 w-24 bg-white/[0.06] rounded-full overflow-hidden">
+              <div className="flex-[2]">
+                <div className="h-4 bg-white/5 rounded-full overflow-hidden flex">
                   <div
-                    className="h-full rounded-full transition-all duration-150"
+                    className="h-full rounded-l-full transition-all duration-300"
                     style={{
-                      width: `${state.traction}%`,
-                      backgroundColor: state.traction < 75 ? '#ff3333' : state.traction < 90 ? '#ff6b00' : '#22c55e',
-                      boxShadow: `0 0 10px ${state.traction < 75 ? '#ff3333' : state.traction < 90 ? '#ff6b00' : '#22c55e'}`,
+                      width: `${suspension.frontWeight}%`,
+                      background: `linear-gradient(90deg, ${accentColor}, rgba(${accentRgb}, 0.6))`,
+                      boxShadow: `0 0 10px ${accentColor}`,
+                    }}
+                  />
+                  <div
+                    className="h-full rounded-r-full transition-all duration-300"
+                    style={{
+                      width: `${suspension.rearWeight}%`,
+                      background: 'linear-gradient(90deg, rgba(255,107,0,0.6), #ff6b00)',
+                      boxShadow: '0 0 10px #ff6b00',
                     }}
                   />
                 </div>
               </div>
-              <div
-                className="text-4xl font-mono font-light"
-                style={{
-                  color: state.traction < 75 ? '#ff3333' : state.traction < 90 ? '#ff6b00' : '#22c55e',
-                  textShadow: `0 0 20px ${state.traction < 75 ? 'rgba(255,51,51,0.4)' : state.traction < 90 ? 'rgba(255,107,0,0.4)' : 'rgba(34,197,94,0.4)'}`,
-                }}
-              >
-                {state.traction.toFixed(0)}%
+
+              <div className="flex-1 text-center">
+                <div
+                  className="text-4xl font-mono font-light text-orange-400"
+                  style={{ textShadow: '0 0 20px rgba(255,107,0,0.4)' }}
+                >
+                  {suspension.rearWeight}%
+                </div>
+                <div className="text-xs text-gray-500 mt-2 uppercase tracking-widest">Rear</div>
               </div>
+            </div>
+          </div>
+
+          {/* Dynamics dials (#17) */}
+          <div
+            className={`flex-1 transition-all duration-700 ${
+              isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
+            }`}
+            style={{ transitionDelay: '200ms' }}
+          >
+            <div className="grid grid-cols-3 gap-4 h-full">
+              <DynamicsDial
+                value={suspension.pitch}
+                maxValue={8}
+                label="Pitch"
+                unit="deg"
+                accentColor={accentColor}
+                accentRgb={accentRgb}
+              />
+              <DynamicsDial
+                value={suspension.roll}
+                maxValue={5}
+                label="Roll"
+                unit="deg"
+                accentColor={accentColor}
+                accentRgb={accentRgb}
+              />
+              <DynamicsDial
+                value={suspension.yawRate}
+                maxValue={20}
+                label="Yaw"
+                unit="deg/s"
+                accentColor={accentColor}
+                accentRgb={accentRgb}
+              />
+            </div>
+          </div>
+
+          {/* Spring compression */}
+          <div
+            className={`rounded-2xl border p-6 transition-all duration-700 ${
+              isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
+            }`}
+            style={{
+              backgroundColor: 'rgba(255,255,255,0.03)',
+              borderColor: 'rgba(255,255,255,0.08)',
+              transitionDelay: '300ms',
+            }}
+          >
+            <SectionHeader title="Spring Compression" icon={Gauge} accentColor={accentColor} />
+
+            <div className="grid grid-cols-4 gap-4">
+              {[
+                { label: 'FL', value: suspension.springs.fl },
+                { label: 'FR', value: suspension.springs.fr },
+                { label: 'RL', value: suspension.springs.rl },
+                { label: 'RR', value: suspension.springs.rr },
+              ].map(corner => {
+                const maxComp = 40;
+                const pct = Math.min(100, (corner.value / maxComp) * 100);
+                const color = pct > 70 ? '#ff6b00' : pct > 40 ? '#ffcc00' : accentColor;
+                return (
+                  <div key={corner.label} className="text-center">
+                    <span className="text-xs text-gray-500 uppercase">{corner.label}</span>
+                    <div className="h-20 mt-2 bg-white/5 rounded-lg overflow-hidden flex flex-col-reverse">
+                      <div
+                        className="w-full rounded-t-lg transition-all duration-200"
+                        style={{
+                          height: `${pct}%`,
+                          backgroundColor: color,
+                          boxShadow: `0 0 10px ${color}`,
+                        }}
+                      />
+                    </div>
+                    <span
+                      className="text-sm font-mono mt-2 inline-block"
+                      style={{ color }}
+                    >
+                      {corner.value.toFixed(0)}mm
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Throttle slider */}
       <div
         className={`transition-all duration-700 ${
           isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
         }`}
-        style={{ transitionDelay: '300ms' }}
+        style={{ transitionDelay: '400ms' }}
       >
         <ThrottleSlider
           value={state.throttle}

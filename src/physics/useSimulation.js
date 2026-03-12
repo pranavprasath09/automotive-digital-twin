@@ -3,7 +3,6 @@ import { porsche918TorqueCurve } from '../vehicles/porsche918';
 import { bmwM5TorqueCurve } from '../vehicles/bmwM5';
 
 const SIMULATION_RATE = 60; // Hz
-const DT = 1 / SIMULATION_RATE;
 
 function interpolateCurve(curve, rpm) {
   if (rpm <= curve[0].rpm) return { torque: curve[0].torque, hp: curve[0].hp };
@@ -38,57 +37,38 @@ export function useSimulation(vehicle) {
     boostPsi: 0,
   });
 
-  const [telemetryHistory, setTelemetryHistory] = useState([]);
   const [isRunning, setIsRunning] = useState(true);
   const animationRef = useRef();
   const lastTimeRef = useRef(performance.now());
-  const turboLagRef = useRef(0);
+  const vehicleRef = useRef(vehicle);
+  const isRunningRef = useRef(isRunning);
+  const smoothTractionRef = useRef(100);
 
-  const getTorqueCurve = useCallback(() => {
-    if (!vehicle) return [];
-    return vehicle.id === 'porsche918' ? porsche918TorqueCurve : bmwM5TorqueCurve;
-  }, [vehicle]);
+  // Keep refs in sync
+  vehicleRef.current = vehicle;
+  isRunningRef.current = isRunning;
 
-  const calculateWheelSpeed = useCallback((rpm, gear) => {
-    if (!vehicle) return 0;
-    const gearRatio = vehicle.transmission.ratios[gear - 1];
-    const finalDrive = vehicle.transmission.finalDrive;
-    const wheelRpm = rpm / (gearRatio * finalDrive);
-    const wheelCircumference = 2 * Math.PI * vehicle.wheelRadius;
-    const speedMs = (wheelRpm * wheelCircumference) / 60;
-    return speedMs * 3.6; // Convert to km/h
-  }, [vehicle]);
-
-  const calculateOptimalGear = useCallback((rpm, throttle) => {
-    if (!vehicle) return 1;
-    const targetRpm = throttle > 70 ? vehicle.engine.redline * 0.85 : vehicle.engine.redline * 0.6;
-
-    if (rpm > vehicle.engine.redline * 0.95 && state.gear < vehicle.transmission.gears) {
-      return state.gear + 1;
-    }
-    if (rpm < vehicle.engine.idleRpm * 1.5 && state.gear > 1) {
-      return state.gear - 1;
-    }
-    return state.gear;
-  }, [vehicle, state.gear]);
-
+  // Stable simulate function — no state in deps, reads from setState callback
   const simulate = useCallback(() => {
-    if (!vehicle) return;
+    const v = vehicleRef.current;
+    if (!v) return;
 
     const now = performance.now();
     const elapsed = (now - lastTimeRef.current) / 1000;
     lastTimeRef.current = now;
 
+    // Cap elapsed to avoid huge jumps (e.g. tab was backgrounded)
+    const dt = Math.min(elapsed, 0.05);
+
     setState(prev => {
-      const curve = getTorqueCurve();
+      const curve = v.id === 'porsche918' ? porsche918TorqueCurve : bmwM5TorqueCurve;
       const { torque: torqueMultiplier, hp: hpMultiplier } = interpolateCurve(curve, prev.rpm);
 
       // Calculate base engine output
-      let baseTorque = vehicle.engine.maxTorque * torqueMultiplier * (prev.throttle / 100);
-      let baseHp = vehicle.engine.maxHorsepower * hpMultiplier * (prev.throttle / 100);
+      let baseTorque = v.engine.maxTorque * torqueMultiplier * (prev.throttle / 100);
+      let baseHp = v.engine.maxHorsepower * hpMultiplier * (prev.throttle / 100);
 
-      // Get max speed for this vehicle (based on real specs)
-      const maxSpeed = vehicle.maxSpeed || 340; // Default to 340 km/h if not specified
+      const maxSpeed = v.maxSpeed || 340;
 
       // Vehicle-specific calculations
       let electricPower = 0;
@@ -96,27 +76,23 @@ export function useSimulation(vehicle) {
       let boostPsi = prev.boostPsi;
       let batteryCharge = prev.batteryCharge;
 
-      if (vehicle.id === 'porsche918') {
-        // Hybrid system - electric motors add torque at low RPM
-        const electricContribution = Math.max(0, 1 - (prev.rpm - vehicle.engine.idleRpm) / 4000);
-        electricPower = vehicle.engine.electricTorque * electricContribution * (prev.throttle / 100) * 0.7;
+      if (v.id === 'porsche918') {
+        const electricContribution = Math.max(0, 1 - (prev.rpm - v.engine.idleRpm) / 4000);
+        electricPower = v.engine.electricTorque * electricContribution * (prev.throttle / 100) * 0.7;
         baseTorque += electricPower;
 
-        // Battery drain/regen
         if (prev.throttle > 0) {
-          batteryCharge = Math.max(0, prev.batteryCharge - elapsed * 0.5 * (prev.throttle / 100));
+          batteryCharge = Math.max(0, prev.batteryCharge - dt * 0.5 * (prev.throttle / 100));
         } else {
-          batteryCharge = Math.min(100, prev.batteryCharge + elapsed * 0.3);
+          batteryCharge = Math.min(100, prev.batteryCharge + dt * 0.3);
         }
       } else {
-        // BMW M5 turbo system
-        const targetBoost = (prev.throttle / 100) * vehicle.maxBoost;
+        const targetBoost = (prev.throttle / 100) * v.maxBoost;
         const boostRate = prev.throttle > 20 ? 3.0 : -2.0;
-        turboBoost = Math.max(0, Math.min(vehicle.maxBoost, prev.turboBoost + boostRate * elapsed * (targetBoost > prev.turboBoost ? 1 : -1)));
-        boostPsi = turboBoost * 14.5; // Convert bar to PSI
+        turboBoost = Math.max(0, Math.min(v.maxBoost, prev.turboBoost + boostRate * dt * (targetBoost > prev.turboBoost ? 1 : -1)));
+        boostPsi = turboBoost * 14.5;
 
-        // Turbo adds power
-        const boostMultiplier = 1 + (turboBoost / vehicle.maxBoost) * 0.3;
+        const boostMultiplier = 1 + (turboBoost / v.maxBoost) * 0.3;
         baseTorque *= boostMultiplier;
         baseHp *= boostMultiplier;
       }
@@ -125,31 +101,40 @@ export function useSimulation(vehicle) {
       let newRpm = prev.rpm;
       const throttleForce = prev.throttle > 0 ? (prev.throttle / 100) * 2500 : -800;
       const loadForce = prev.speed * 5;
-      const rpmChange = (throttleForce - loadForce) * elapsed;
-      newRpm = Math.max(vehicle.engine.idleRpm, Math.min(vehicle.engine.redline, prev.rpm + rpmChange));
+      const rpmChange = (throttleForce - loadForce) * dt;
+      newRpm = Math.max(v.engine.idleRpm, Math.min(v.engine.redline, prev.rpm + rpmChange));
 
       // Auto gear shift
       let newGear = prev.gear;
-      if (newRpm >= vehicle.engine.redline * 0.95 && prev.gear < vehicle.transmission.gears) {
+      if (newRpm >= v.engine.redline * 0.95 && prev.gear < v.transmission.gears) {
         newGear = prev.gear + 1;
-        newRpm = newRpm * 0.65; // Drop RPM on upshift
-      } else if (newRpm <= vehicle.engine.idleRpm * 1.3 && prev.gear > 1 && prev.throttle < 20) {
+        newRpm = newRpm * 0.65;
+      } else if (newRpm <= v.engine.idleRpm * 1.3 && prev.gear > 1 && prev.throttle < 20) {
         newGear = prev.gear - 1;
-        newRpm = newRpm * 1.4; // Raise RPM on downshift
+        newRpm = newRpm * 1.4;
       }
 
-      // Calculate speed (capped at max speed)
-      const calculatedSpeed = calculateWheelSpeed(newRpm, newGear);
+      // Calculate speed
+      const gearRatio = v.transmission.ratios[newGear - 1];
+      const finalDrive = v.transmission.finalDrive;
+      const wheelRpm = newRpm / (gearRatio * finalDrive);
+      const wheelCircumference = 2 * Math.PI * v.wheelRadius;
+      const speedMs = (wheelRpm * wheelCircumference) / 60;
+      const calculatedSpeed = speedMs * 3.6;
       const newSpeed = Math.min(calculatedSpeed, maxSpeed);
 
-      // Cap HP and torque to max values (boosted values shouldn't exceed realistic limits)
-      const cappedTorque = Math.min(baseTorque, vehicle.engine.maxTorque * 1.1); // Allow 10% over for boost
-      const cappedHp = Math.min(baseHp, vehicle.engine.maxHorsepower); // Never exceed max HP
+      // Cap HP and torque
+      const cappedTorque = Math.min(baseTorque, v.engine.maxTorque * 1.1);
+      const cappedHp = Math.min(baseHp, v.engine.maxHorsepower);
 
-      // Traction calculation
-      const maxTraction = vehicle.drivetrain === 'AWD' ? 100 : 85;
-      const tractionLoss = (baseTorque / vehicle.engine.maxTorque) * (prev.throttle / 100) * 20;
-      const traction = Math.max(60, maxTraction - tractionLoss + Math.random() * 5);
+      // Smooth traction — physics-based, no random jitter
+      const maxTraction = v.drivetrain === 'AWD' ? 100 : 85;
+      const torqueRatio = cappedTorque / v.engine.maxTorque;
+      const throttleRatio = prev.throttle / 100;
+      const tractionLoss = torqueRatio * throttleRatio * 20;
+      const targetTraction = Math.max(60, maxTraction - tractionLoss);
+      // Smooth lerp toward target traction (no random noise)
+      smoothTractionRef.current += (targetTraction - smoothTractionRef.current) * Math.min(1, dt * 5);
 
       return {
         rpm: newRpm,
@@ -158,7 +143,7 @@ export function useSimulation(vehicle) {
         throttle: prev.throttle,
         torque: cappedTorque,
         horsepower: cappedHp,
-        traction,
+        traction: smoothTractionRef.current,
         batteryCharge,
         electricPower,
         hybridMode: prev.hybridMode,
@@ -167,22 +152,10 @@ export function useSimulation(vehicle) {
       };
     });
 
-    // Update telemetry history
-    setTelemetryHistory(prev => {
-      const newEntry = {
-        time: Date.now(),
-        rpm: state.rpm,
-        torque: state.torque,
-        hp: state.horsepower,
-      };
-      const history = [...prev, newEntry].slice(-100);
-      return history;
-    });
-
-    if (isRunning) {
+    if (isRunningRef.current) {
       animationRef.current = requestAnimationFrame(simulate);
     }
-  }, [vehicle, isRunning, getTorqueCurve, calculateWheelSpeed, state]);
+  }, []); // No deps — reads everything from refs or setState callback
 
   useEffect(() => {
     if (isRunning && vehicle) {
@@ -206,6 +179,7 @@ export function useSimulation(vehicle) {
 
   const reset = useCallback(() => {
     if (!vehicle) return;
+    smoothTractionRef.current = 100;
     setState({
       rpm: vehicle.engine.idleRpm,
       gear: 1,
@@ -220,12 +194,10 @@ export function useSimulation(vehicle) {
       turboBoost: 0,
       boostPsi: 0,
     });
-    setTelemetryHistory([]);
   }, [vehicle]);
 
   return {
     state,
-    telemetryHistory,
     isRunning,
     setThrottle,
     toggleRunning,

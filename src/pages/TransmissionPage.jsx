@@ -1,40 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { ThrottleSlider } from '../components/ThrottleSlider';
+import { SectionHeader } from '../components/SectionHeader';
 import { Settings, Gauge, ArrowUp, ArrowDown, Zap, RotateCw } from 'lucide-react';
-
-function SectionHeader({ title, icon: Icon, accentColor, accentRgb }) {
-  return (
-    <div className="flex items-center gap-3 mb-4">
-      <div
-        className="w-1 h-6 rounded-full"
-        style={{ backgroundColor: accentColor, boxShadow: `0 0 10px ${accentColor}` }}
-      />
-      <Icon className="w-4 h-4" style={{ color: accentColor, opacity: 0.7 }} />
-      <span className="text-xs text-gray-500 uppercase tracking-widest font-light">{title}</span>
-    </div>
-  );
-}
 
 function MechanicalGear({ x, y, radius, teeth, rotation, isActive, accentColor, accentRgb, ctx }) {
   const innerRadius = radius * 0.7;
-  const toothHeight = radius * 0.3;
   const toothWidth = (Math.PI * 2) / (teeth * 2.5);
 
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(rotation);
 
-  // Draw gear teeth
   ctx.beginPath();
   for (let i = 0; i < teeth; i++) {
     const angle = (i / teeth) * Math.PI * 2;
-    const nextAngle = ((i + 0.5) / teeth) * Math.PI * 2;
 
-    // Outer point
     const ox = Math.cos(angle) * radius;
     const oy = Math.sin(angle) * radius;
 
-    // Inner points
     const ix1 = Math.cos(angle - toothWidth) * innerRadius;
     const iy1 = Math.sin(angle - toothWidth) * innerRadius;
     const ix2 = Math.cos(angle + toothWidth) * innerRadius;
@@ -48,7 +31,6 @@ function MechanicalGear({ x, y, radius, teeth, rotation, isActive, accentColor, 
   }
   ctx.closePath();
 
-  // Fill and stroke
   if (isActive) {
     const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
     gradient.addColorStop(0, accentColor);
@@ -63,14 +45,12 @@ function MechanicalGear({ x, y, radius, teeth, rotation, isActive, accentColor, 
   }
   ctx.fill();
 
-  // Inner ring
   ctx.beginPath();
   ctx.arc(0, 0, innerRadius * 0.6, 0, Math.PI * 2);
   ctx.fillStyle = '#0a0a0f';
   ctx.shadowBlur = 0;
   ctx.fill();
 
-  // Spokes
   ctx.strokeStyle = isActive ? `rgba(${accentRgb}, 0.4)` : 'rgba(255,255,255,0.1)';
   ctx.lineWidth = 3;
   for (let i = 0; i < 6; i++) {
@@ -81,7 +61,6 @@ function MechanicalGear({ x, y, radius, teeth, rotation, isActive, accentColor, 
     ctx.stroke();
   }
 
-  // Center hub
   ctx.beginPath();
   ctx.arc(0, 0, innerRadius * 0.25, 0, Math.PI * 2);
   ctx.fillStyle = isActive ? accentColor : 'rgba(255,255,255,0.2)';
@@ -106,37 +85,45 @@ function AnimatedGearbox({ currentGear, totalGears, rpm, redline, accentColor, a
     const ctx = canvas.getContext('2d');
     const dpr = window.devicePixelRatio || 1;
 
-    // Set canvas size
-    canvas.width = canvas.offsetWidth * dpr;
-    canvas.height = canvas.offsetHeight * dpr;
-    ctx.scale(dpr, dpr);
+    const setupCanvas = () => {
+      const w = canvas.offsetWidth;
+      const h = canvas.offsetHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { width: w, height: h };
+    };
 
-    const width = canvas.offsetWidth;
-    const height = canvas.offsetHeight;
+    let { width, height } = setupCanvas();
+
+    // Handle resize (#14)
+    const resizeObserver = new ResizeObserver(() => {
+      ({ width, height } = setupCanvas());
+    });
+    resizeObserver.observe(canvas);
 
     const animate = () => {
       ctx.clearRect(0, 0, width, height);
 
-      // Background glow
       const bgGradient = ctx.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, width / 2);
       bgGradient.addColorStop(0, `rgba(${accentRgb}, 0.05)`);
       bgGradient.addColorStop(1, 'transparent');
       ctx.fillStyle = bgGradient;
       ctx.fillRect(0, 0, width, height);
 
-      // Calculate rotation speed based on RPM
       const rotationSpeed = (rpm / redline) * 0.15;
       rotationRef.current += rotationSpeed;
 
-      // Gear configuration - larger, more dramatic
-      const gearConfigs = [];
-      const mainGearRadius = Math.min(width, height) * 0.25;
+      // Dynamic gear sizing based on canvas width (#14)
+      const maxGearRadius = Math.min(width / (totalGears * 2.4), height * 0.25);
+      const mainGearRadius = Math.max(20, maxGearRadius);
       const spacing = mainGearRadius * 2.2;
-      const startX = width / 2 - ((totalGears - 1) * spacing) / 2;
+      const totalWidth = (totalGears - 1) * spacing;
+      const startX = width / 2 - totalWidth / 2;
 
+      const gearConfigs = [];
       for (let i = 0; i < totalGears; i++) {
         const isActive = i + 1 === currentGear;
-        // Size decreases slightly for higher gears (simulating ratio)
         const sizeMultiplier = 1 - (i * 0.05);
         const radius = mainGearRadius * sizeMultiplier;
         const teeth = Math.floor(12 + i * 2);
@@ -160,7 +147,6 @@ function AnimatedGearbox({ currentGear, totalGears, rpm, redline, accentColor, a
       ctx.lineWidth = 8;
       ctx.stroke();
 
-      // Draw all gears
       gearConfigs.forEach(config => {
         MechanicalGear({
           ...config,
@@ -170,8 +156,7 @@ function AnimatedGearbox({ currentGear, totalGears, rpm, redline, accentColor, a
         });
       });
 
-      // Draw gear numbers below
-      ctx.font = 'bold 24px Inter, system-ui';
+      ctx.font = `bold ${Math.min(24, mainGearRadius * 0.6)}px Inter, system-ui`;
       ctx.textAlign = 'center';
       gearConfigs.forEach(config => {
         ctx.fillStyle = config.isActive ? accentColor : 'rgba(255,255,255,0.3)';
@@ -184,7 +169,6 @@ function AnimatedGearbox({ currentGear, totalGears, rpm, redline, accentColor, a
         ctx.fillText(config.gear.toString(), config.x, config.y + mainGearRadius + 45);
       });
 
-      // Selector indicator above active gear
       const activeConfig = gearConfigs[currentGear - 1];
       if (activeConfig) {
         ctx.beginPath();
@@ -204,6 +188,7 @@ function AnimatedGearbox({ currentGear, totalGears, rpm, redline, accentColor, a
     animate();
 
     return () => {
+      resizeObserver.disconnect();
       if (animationRef.current) {
         cancelAnimationFrame(animationRef.current);
       }
@@ -230,8 +215,7 @@ function GearRatioBarChart({ ratios, currentGear, accentColor, accentRgb }) {
         const heightPercent = (ratio / maxRatio) * 100;
 
         return (
-          <div key={gear} className="flex-1 flex flex-col items-center gap-2">
-            {/* Ratio value on top */}
+          <div key={gear} className="flex-1 flex flex-col items-center gap-2 h-full">
             <span
               className="text-xs font-mono font-light transition-all duration-300"
               style={{
@@ -241,27 +225,26 @@ function GearRatioBarChart({ ratios, currentGear, accentColor, accentRgb }) {
             >
               {ratio.toFixed(2)}
             </span>
-            {/* Bar */}
-            <div
-              className="w-full rounded-t-lg transition-all duration-500 relative overflow-hidden"
-              style={{
-                height: `${heightPercent}%`,
-                minHeight: '20px',
-                backgroundColor: isActive ? accentColor : 'rgba(255,255,255,0.15)',
-                boxShadow: isActive ? `0 0 20px ${accentColor}, inset 0 0 20px rgba(255,255,255,0.2)` : 'none',
-              }}
-            >
-              {/* Shimmer effect for active */}
-              {isActive && (
-                <div
-                  className="absolute inset-0 opacity-30"
-                  style={{
-                    background: 'linear-gradient(180deg, rgba(255,255,255,0.4) 0%, transparent 100%)',
-                  }}
-                />
-              )}
+            <div className="flex-1 w-full flex items-end">
+              <div
+                className="w-full rounded-t-lg transition-all duration-500 relative overflow-hidden"
+                style={{
+                  height: `${heightPercent}%`,
+                  minHeight: '20px',
+                  backgroundColor: isActive ? accentColor : 'rgba(255,255,255,0.15)',
+                  boxShadow: isActive ? `0 0 20px ${accentColor}, inset 0 0 20px rgba(255,255,255,0.2)` : 'none',
+                }}
+              >
+                {isActive && (
+                  <div
+                    className="absolute inset-0 opacity-30"
+                    style={{
+                      background: 'linear-gradient(180deg, rgba(255,255,255,0.4) 0%, transparent 100%)',
+                    }}
+                  />
+                )}
+              </div>
             </div>
-            {/* Gear number */}
             <span
               className="text-sm font-mono font-light transition-all duration-300"
               style={{
@@ -283,7 +266,6 @@ function TorqueMultiplication({ inputTorque, ratio, finalDrive, accentColor, acc
 
   return (
     <div className="flex items-center justify-between gap-4">
-      {/* Input */}
       <div className="flex-1 text-center">
         <div className="text-xs text-gray-500 uppercase tracking-widest font-light mb-2">Input</div>
         <div className="text-3xl font-mono font-light text-white">
@@ -292,7 +274,6 @@ function TorqueMultiplication({ inputTorque, ratio, finalDrive, accentColor, acc
         </div>
       </div>
 
-      {/* Multiplication arrow */}
       <div className="flex flex-col items-center gap-1">
         <div className="flex items-center gap-2">
           <div
@@ -329,7 +310,6 @@ function TorqueMultiplication({ inputTorque, ratio, finalDrive, accentColor, acc
         <span className="text-xs text-gray-600">Ratio × Final</span>
       </div>
 
-      {/* Output */}
       <div className="flex-1 text-center">
         <div className="text-xs text-gray-500 uppercase tracking-widest font-light mb-2">Output</div>
         <div
@@ -357,8 +337,7 @@ export function TransmissionPage({ vehicle, simulation, accentColor, accentRgb }
   const shouldDownshift = state.rpm < vehicle.engine.idleRpm * 1.5 && state.gear > 1 && state.throttle < 20;
 
   return (
-    <div className="h-full flex flex-col p-6 gap-4">
-      {/* Top row - Main gearbox visualization */}
+    <div className="h-full overflow-hidden flex flex-col p-6 gap-4">
       <div
         className={`flex-[6] rounded-2xl border overflow-hidden transition-all duration-700 ${
           isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
@@ -370,9 +349,8 @@ export function TransmissionPage({ vehicle, simulation, accentColor, accentRgb }
         }}
       >
         <div className="h-full flex flex-col p-6">
-          <SectionHeader title="Gearbox Visualization" icon={Settings} accentColor={accentColor} accentRgb={accentRgb} />
+          <SectionHeader title="Gearbox Visualization" icon={Settings} accentColor={accentColor} />
 
-          {/* Animated gears - fills remaining space */}
           <div className="flex-1 relative">
             <AnimatedGearbox
               currentGear={state.gear}
@@ -386,9 +364,7 @@ export function TransmissionPage({ vehicle, simulation, accentColor, accentRgb }
         </div>
       </div>
 
-      {/* Bottom row - Stats and controls */}
       <div className="flex-[4] flex gap-4">
-        {/* Gear Ratios Bar Chart */}
         <div
           className={`flex-1 rounded-2xl border p-6 flex flex-col transition-all duration-700 ${
             isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
@@ -399,7 +375,7 @@ export function TransmissionPage({ vehicle, simulation, accentColor, accentRgb }
             transitionDelay: '100ms',
           }}
         >
-          <SectionHeader title="Gear Ratios" icon={Gauge} accentColor={accentColor} accentRgb={accentRgb} />
+          <SectionHeader title="Gear Ratios" icon={Gauge} accentColor={accentColor} />
           <div className="flex-1">
             <GearRatioBarChart
               ratios={vehicle.transmission.ratios}
@@ -410,7 +386,6 @@ export function TransmissionPage({ vehicle, simulation, accentColor, accentRgb }
           </div>
         </div>
 
-        {/* Torque Multiplication */}
         <div
           className={`flex-1 rounded-2xl border p-6 flex flex-col transition-all duration-700 ${
             isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
@@ -421,7 +396,7 @@ export function TransmissionPage({ vehicle, simulation, accentColor, accentRgb }
             transitionDelay: '200ms',
           }}
         >
-          <SectionHeader title="Torque Multiplication" icon={Zap} accentColor={accentColor} accentRgb={accentRgb} />
+          <SectionHeader title="Torque Multiplication" icon={Zap} accentColor={accentColor} />
           <div className="flex-1 flex items-center">
             <TorqueMultiplication
               inputTorque={state.torque}
@@ -433,14 +408,12 @@ export function TransmissionPage({ vehicle, simulation, accentColor, accentRgb }
           </div>
         </div>
 
-        {/* Current State + Shift Indicator */}
         <div
           className={`w-[280px] flex flex-col gap-4 transition-all duration-700 ${
             isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
           }`}
           style={{ transitionDelay: '300ms' }}
         >
-          {/* Current Gear Display */}
           <div
             className="flex-1 rounded-2xl border p-6 flex flex-col items-center justify-center"
             style={{
@@ -471,7 +444,6 @@ export function TransmissionPage({ vehicle, simulation, accentColor, accentRgb }
             </div>
           </div>
 
-          {/* Shift Indicator */}
           <div
             className="rounded-2xl border p-4"
             style={{
@@ -522,7 +494,6 @@ export function TransmissionPage({ vehicle, simulation, accentColor, accentRgb }
         </div>
       </div>
 
-      {/* Throttle slider */}
       <div
         className={`transition-all duration-700 ${
           isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'

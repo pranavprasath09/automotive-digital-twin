@@ -32,9 +32,8 @@ export function VehicleCard({ vehicle, accent, onSelect, position }) {
 
   return (
     <div
-      onClick={onSelect}
       onMouseMove={handleMouseMove}
-      className={`group relative cursor-pointer h-full overflow-hidden transition-all duration-700 ${
+      className={`group relative h-full overflow-hidden transition-all duration-700 ${
         isVisible ? 'translate-y-0 opacity-100' : 'translate-y-20 opacity-0'
       }`}
       style={{
@@ -241,7 +240,8 @@ export function VehicleCard({ vehicle, accent, onSelect, position }) {
 
           {/* Launch Simulation button - full width */}
           <button
-            className="w-full flex items-center justify-center gap-4 py-5 rounded-xl border transition-all duration-300 group/btn"
+            onClick={onSelect}
+            className="w-full flex items-center justify-center gap-4 py-5 rounded-xl border transition-all duration-300 group/btn cursor-pointer"
             style={{
               backgroundColor: `rgba(${accentRgb}, 0.1)`,
               borderColor: `rgba(${accentRgb}, 0.25)`,

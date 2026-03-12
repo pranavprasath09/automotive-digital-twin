@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useMemo, memo } from 'react';
 import { ThrottleSlider } from '../components/ThrottleSlider';
+import { SectionHeader } from '../components/SectionHeader';
 import { Activity, Gauge, Zap, Cpu } from 'lucide-react';
 import {
   AreaChart,
@@ -8,29 +9,13 @@ import {
   YAxis,
 } from 'recharts';
 
-// Section header with colored left border
-function SectionHeader({ title, icon: Icon, accentColor, accentRgb }) {
-  return (
-    <div className="flex items-center gap-3 mb-4">
-      <div
-        className="w-1 h-6 rounded-full"
-        style={{ backgroundColor: accentColor, boxShadow: `0 0 10px ${accentColor}` }}
-      />
-      <Icon className="w-4 h-4" style={{ color: accentColor, opacity: 0.7 }} />
-      <span className="text-xs text-gray-500 uppercase tracking-widest font-light">{title}</span>
-    </div>
-  );
-}
-
 // Static gauge face - renders once, never re-renders
 const TachometerFace = memo(function TachometerFace({ redline, accentColor }) {
-  // Arc configuration: 7 o'clock to 5 o'clock (270 degrees)
   const startAngle = 135;
   const endAngle = 405;
   const totalAngle = endAngle - startAngle;
   const rpmRange = redline + 500;
 
-  // Convert angle to SVG coordinates
   const polarToCartesian = (angle, radius) => {
     const rad = (angle - 90) * (Math.PI / 180);
     return {
@@ -39,7 +24,6 @@ const TachometerFace = memo(function TachometerFace({ redline, accentColor }) {
     };
   };
 
-  // Create arc path
   const createArc = (startAng, endAng, radius) => {
     const start = polarToCartesian(startAng, radius);
     const end = polarToCartesian(endAng, radius);
@@ -47,11 +31,9 @@ const TachometerFace = memo(function TachometerFace({ redline, accentColor }) {
     return `M ${start.x} ${start.y} A ${radius} ${radius} 0 ${largeArc} 1 ${end.x} ${end.y}`;
   };
 
-  // Zone angles
   const cyanEndAngle = startAngle + (0.6 * redline / rpmRange) * totalAngle;
   const yellowEndAngle = startAngle + (0.85 * redline / rpmRange) * totalAngle;
 
-  // Generate ticks for 1k intervals (skip 0, show 1-9)
   const ticks = useMemo(() => {
     const result = [];
     for (let i = 1000; i <= rpmRange; i += 1000) {
@@ -79,7 +61,6 @@ const TachometerFace = memo(function TachometerFace({ redline, accentColor }) {
 
   return (
     <g>
-      {/* Background arc track */}
       <path
         d={createArc(startAngle, endAngle, 85)}
         fill="none"
@@ -87,8 +68,6 @@ const TachometerFace = memo(function TachometerFace({ redline, accentColor }) {
         strokeWidth="8"
         strokeLinecap="round"
       />
-
-      {/* Cyan zone (0-60%) */}
       <path
         d={createArc(startAngle, cyanEndAngle, 85)}
         fill="none"
@@ -96,8 +75,6 @@ const TachometerFace = memo(function TachometerFace({ redline, accentColor }) {
         strokeWidth="4"
         strokeLinecap="round"
       />
-
-      {/* Yellow zone (60-85%) */}
       <path
         d={createArc(cyanEndAngle, yellowEndAngle, 85)}
         fill="none"
@@ -105,8 +82,6 @@ const TachometerFace = memo(function TachometerFace({ redline, accentColor }) {
         strokeWidth="4"
         strokeLinecap="round"
       />
-
-      {/* Red zone (85-100%) */}
       <path
         d={createArc(yellowEndAngle, endAngle, 85)}
         fill="none"
@@ -114,8 +89,6 @@ const TachometerFace = memo(function TachometerFace({ redline, accentColor }) {
         strokeWidth="4"
         strokeLinecap="round"
       />
-
-      {/* Static tick marks and numbers */}
       {ticks.map((tick) => (
         <g key={tick.rpm}>
           <line
@@ -140,8 +113,6 @@ const TachometerFace = memo(function TachometerFace({ redline, accentColor }) {
           </text>
         </g>
       ))}
-
-      {/* Center pivot base */}
       <circle cx="100" cy="100" r="10" fill="#1a1a24" />
       <circle cx="100" cy="100" r="6" fill={accentColor} />
     </g>
@@ -181,7 +152,6 @@ function TachometerNeedle({ rpm, redline, accentColor }) {
 
   return (
     <g ref={needleRef} transform={`rotate(${startAngle}, 100, 100)`}>
-      {/* Simple clean needle line */}
       <line
         x1="100"
         y1="100"
@@ -196,27 +166,8 @@ function TachometerNeedle({ rpm, redline, accentColor }) {
   );
 }
 
-// RPM Display - separate component for the digital readout
+// RPM Display - reads from ref to avoid extra RAF loop
 function TachometerDisplay({ rpm, redline, accentColor }) {
-  const [displayRpm, setDisplayRpm] = useState(rpm);
-  const animationRef = useRef(null);
-  const targetRef = useRef(rpm);
-
-  useEffect(() => {
-    targetRef.current = rpm;
-
-    const animate = () => {
-      setDisplayRpm(prev => {
-        const diff = targetRef.current - prev;
-        return prev + diff * 0.1;
-      });
-      animationRef.current = requestAnimationFrame(animate);
-    };
-
-    animationRef.current = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(animationRef.current);
-  }, [rpm]);
-
   return (
     <g>
       <text
@@ -230,7 +181,7 @@ function TachometerDisplay({ rpm, redline, accentColor }) {
         dominantBaseline="middle"
         style={{ filter: `drop-shadow(0 0 8px ${accentColor})` }}
       >
-        {Math.round(displayRpm).toLocaleString()}
+        {Math.round(rpm).toLocaleString()}
       </text>
       <text
         x="100"
@@ -258,7 +209,7 @@ function TachometerDisplay({ rpm, redline, accentColor }) {
   );
 }
 
-// Main Tachometer - combines static face, animated needle, and display
+// Main Tachometer
 function Tachometer({ rpm, redline, idleRpm, accentColor, accentRgb }) {
   return (
     <div className="w-full h-full flex items-center justify-center p-4">
@@ -269,13 +220,8 @@ function Tachometer({ rpm, redline, idleRpm, accentColor, accentRgb }) {
           height="100%"
           style={{ display: 'block' }}
         >
-          {/* Static gauge face - renders once */}
           <TachometerFace redline={redline} accentColor={accentColor} />
-
-          {/* Animated needle - updates via RAF */}
           <TachometerNeedle rpm={rpm} redline={redline} accentColor={accentColor} />
-
-          {/* Digital RPM display */}
           <TachometerDisplay rpm={rpm} redline={redline} accentColor={accentColor} />
         </svg>
       </div>
@@ -299,7 +245,6 @@ function CircularGauge({ value, maxValue, label, unit, accentColor, accentRgb, i
     >
       <div className="relative w-32 h-32">
         <svg className="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
-          {/* Background circle */}
           <circle
             cx="50"
             cy="50"
@@ -308,7 +253,6 @@ function CircularGauge({ value, maxValue, label, unit, accentColor, accentRgb, i
             stroke="rgba(255,255,255,0.08)"
             strokeWidth="8"
           />
-          {/* Progress circle */}
           <circle
             cx="50"
             cy="50"
@@ -325,7 +269,6 @@ function CircularGauge({ value, maxValue, label, unit, accentColor, accentRgb, i
             }}
           />
         </svg>
-        {/* Center content */}
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           <span
             className="text-2xl font-mono font-light"
@@ -402,8 +345,9 @@ function GearSelector({ currentGear, totalGears, accentColor, accentRgb }) {
   );
 }
 
-// Mini live graph
-function MiniGraph({ data, dataKey, color, label }) {
+// Mini live graph — unique gradient IDs per instance
+function MiniGraph({ data, dataKey, color, label, id }) {
+  const gradientId = `dash-miniGrad-${id || dataKey}`;
   return (
     <div
       className="rounded-2xl p-4 border h-full"
@@ -422,7 +366,7 @@ function MiniGraph({ data, dataKey, color, label }) {
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={data} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
             <defs>
-              <linearGradient id={`miniGrad-${dataKey}`} x1="0" y1="0" x2="0" y2="1">
+              <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="5%" stopColor={color} stopOpacity={0.3} />
                 <stop offset="95%" stopColor={color} stopOpacity={0} />
               </linearGradient>
@@ -432,7 +376,7 @@ function MiniGraph({ data, dataKey, color, label }) {
               type="monotone"
               dataKey={dataKey}
               stroke={color}
-              fill={`url(#miniGrad-${dataKey})`}
+              fill={`url(#${gradientId})`}
               strokeWidth={2}
               isAnimationActive={false}
               style={{ filter: `drop-shadow(0 0 4px ${color})` }}
@@ -448,28 +392,34 @@ export function DashboardPage({ vehicle, simulation, accentColor, accentRgb }) {
   const { state, setThrottle } = simulation;
   const [history, setHistory] = useState([]);
   const [isVisible, setIsVisible] = useState(false);
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
-  // Entrance animation
   useEffect(() => {
     setIsVisible(true);
   }, []);
 
-  // Track history for mini graphs
+  // Track history using ref to avoid interval churn
   useEffect(() => {
     const interval = setInterval(() => {
+      const s = stateRef.current;
       setHistory(prev => {
         const newEntry = {
-          torque: state.torque,
-          speed: state.speed,
+          torque: s.torque,
+          speed: s.speed,
         };
         return [...prev.slice(-30), newEntry];
       });
     }, 100);
     return () => clearInterval(interval);
-  }, [state.torque, state.speed]);
+  }, []);
+
+  // Power gauge uses vehicle accent for torque, complementary for power
+  const powerAccentColor = accentColor === '#00f5ff' ? '#a855f7' : '#ff6b00';
+  const powerAccentRgb = accentColor === '#00f5ff' ? '168, 85, 247' : '255, 107, 0';
 
   return (
-    <div className={`h-full p-6 flex gap-6 transition-all duration-700 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
+    <div className={`h-full overflow-hidden p-6 flex gap-6 transition-all duration-700 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
       {/* Left - Large Tachometer */}
       <div className="w-[420px] flex flex-col gap-4">
         <div
@@ -488,7 +438,6 @@ export function DashboardPage({ vehicle, simulation, accentColor, accentRgb }) {
           />
         </div>
 
-        {/* Gear selector */}
         <GearSelector
           currentGear={state.gear}
           totalGears={vehicle.transmission.gears}
@@ -499,7 +448,6 @@ export function DashboardPage({ vehicle, simulation, accentColor, accentRgb }) {
 
       {/* Center - Speed + Gauges */}
       <div className="flex-1 flex flex-col gap-4">
-        {/* Hero speed display */}
         <div
           className="rounded-2xl p-8 border flex-1 flex items-center justify-center"
           style={{
@@ -523,7 +471,6 @@ export function DashboardPage({ vehicle, simulation, accentColor, accentRgb }) {
           </div>
         </div>
 
-        {/* Circular gauges row */}
         <div className="grid grid-cols-2 gap-4">
           <CircularGauge
             value={state.torque}
@@ -539,13 +486,12 @@ export function DashboardPage({ vehicle, simulation, accentColor, accentRgb }) {
             maxValue={vehicle.engine.maxHorsepower}
             label="Power"
             unit="HP"
-            accentColor="#ff6b00"
-            accentRgb="255, 107, 0"
+            accentColor={powerAccentColor}
+            accentRgb={powerAccentRgb}
             icon={Zap}
           />
         </div>
 
-        {/* Throttle */}
         <ThrottleSlider
           value={state.throttle}
           onChange={setThrottle}
@@ -555,7 +501,6 @@ export function DashboardPage({ vehicle, simulation, accentColor, accentRgb }) {
 
       {/* Right - Telemetry + Graphs */}
       <div className="w-[340px] flex flex-col gap-4">
-        {/* Live stats */}
         <div
           className="rounded-2xl p-5 border"
           style={{
@@ -563,12 +508,12 @@ export function DashboardPage({ vehicle, simulation, accentColor, accentRgb }) {
             borderColor: 'rgba(255,255,255,0.08)',
           }}
         >
-          <SectionHeader title="Live Telemetry" icon={Activity} accentColor={accentColor} accentRgb={accentRgb} />
+          <SectionHeader title="Live Telemetry" icon={Activity} accentColor={accentColor} />
 
           <div className="space-y-3">
             {[
               { label: 'Speed', value: Math.round(state.speed), unit: 'km/h', color: accentColor },
-              { label: 'Power', value: Math.round(state.horsepower), unit: 'HP', color: '#ff6b00' },
+              { label: 'Power', value: Math.round(state.horsepower), unit: 'HP', color: powerAccentColor },
               { label: 'Torque', value: Math.round(state.torque), unit: 'Nm', color: accentColor },
               { label: 'Traction', value: state.traction.toFixed(1), unit: '%', color: state.traction < 80 ? '#ff3333' : '#22c55e' },
             ].map((item) => (
@@ -588,7 +533,6 @@ export function DashboardPage({ vehicle, simulation, accentColor, accentRgb }) {
           </div>
         </div>
 
-        {/* Vehicle specs */}
         <div
           className="rounded-2xl p-5 border"
           style={{
@@ -596,7 +540,7 @@ export function DashboardPage({ vehicle, simulation, accentColor, accentRgb }) {
             borderColor: 'rgba(255,255,255,0.08)',
           }}
         >
-          <SectionHeader title="Vehicle" icon={Cpu} accentColor={accentColor} accentRgb={accentRgb} />
+          <SectionHeader title="Vehicle" icon={Cpu} accentColor={accentColor} />
 
           <div className="space-y-3">
             {[
@@ -621,19 +565,20 @@ export function DashboardPage({ vehicle, simulation, accentColor, accentRgb }) {
           </div>
         </div>
 
-        {/* Mini graphs */}
         <div className="flex-1 grid grid-rows-2 gap-4">
           <MiniGraph
             data={history}
             dataKey="torque"
             color={accentColor}
             label="Torque History"
+            id="dash-torque"
           />
           <MiniGraph
             data={history}
             dataKey="speed"
             color="#22c55e"
             label="Speed History"
+            id="dash-speed"
           />
         </div>
       </div>
