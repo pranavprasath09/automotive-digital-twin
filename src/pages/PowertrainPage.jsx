@@ -42,15 +42,20 @@ const CustomTooltip = memo(function CustomTooltip({ active, payload, label, acce
 });
 
 // Horizontal energy flow: [BATTERY] → [V8 ENGINE] → [WHEELS] with electric motors
+// Guaranteed RAF loop — reads latest props via refs, never stops until unmount
 function HybridEnergyFlow({ batteryCharge, electricPower, throttle, rpm, accentColor, accentRgb }) {
   const canvasRef = useRef(null);
   const sizeRef = useRef({ width: 0, height: 0 });
+  const animRef = useRef(null);
 
-  // One-time setup
+  // Refs for latest props — RAF reads these, not state
+  const propsRef = useRef({ batteryCharge, electricPower, throttle, rpm, accentColor, accentRgb });
+  propsRef.current = { batteryCharge, electricPower, throttle, rpm, accentColor, accentRgb };
+
+  // One-time setup: DPI + resize
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-
     const ctx = canvas.getContext('2d');
     const dpr = window.devicePixelRatio || 1;
 
@@ -64,132 +69,129 @@ function HybridEnergyFlow({ batteryCharge, electricPower, throttle, rpm, accentC
     };
 
     setupCanvas();
-    const resizeObserver = new ResizeObserver(() => setupCanvas());
-    resizeObserver.observe(canvas);
-    return () => resizeObserver.disconnect();
+    const ro = new ResizeObserver(() => setupCanvas());
+    ro.observe(canvas);
+    return () => ro.disconnect();
   }, []);
 
-  // Draw once per render — no own RAF
+  // Continuous RAF loop — empty deps, runs forever
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
-    const { width, height } = sizeRef.current;
-    if (!width || !height) return;
 
-    ctx.clearRect(0, 0, width, height);
+    const draw = () => {
+      animRef.current = requestAnimationFrame(draw);
 
-    const pad = 20;
-    const boxH = 50;
-    const boxW = Math.min(100, (width - pad * 6) / 3);
-    const centerY = height / 2;
+      const { width, height } = sizeRef.current;
+      if (!width || !height) return;
 
-    // Positions: [BATTERY] → [V8 ENGINE] → [WHEELS]
-    const batteryX = pad;
-    const engineX = width / 2 - boxW / 2;
-    const wheelsX = width - pad - boxW;
-    const motorY = centerY - boxH - 20; // electric motors above main line
+      const p = propsRef.current;
+      ctx.clearRect(0, 0, width, height);
 
-    const isCharging = throttle === 0 && rpm > 1000;
-    const isDischarging = throttle > 20 && batteryCharge > 10;
-    const v8Active = throttle > 10;
-    const electricActive = isDischarging && electricPower > 50;
+      const pad = 20;
+      const boxH = 50;
+      const boxW = Math.min(100, (width - pad * 6) / 3);
+      const centerY = height / 2;
 
-    const now = performance.now();
+      const batteryX = pad;
+      const engineX = width / 2 - boxW / 2;
+      const wheelsX = width - pad - boxW;
+      const motorY = centerY - boxH - 20;
 
-    // Draw flow line helper
-    const drawFlowLine = (x1, y1, x2, y2, active, color) => {
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.strokeStyle = active ? color : 'rgba(255,255,255,0.08)';
-      ctx.lineWidth = active ? 3 : 1;
-      if (active) {
-        ctx.shadowColor = color;
-        ctx.shadowBlur = 10;
-      }
-      ctx.stroke();
-      ctx.shadowBlur = 0;
+      const isCharging = p.throttle === 0 && p.rpm > 1000;
+      const isDischarging = p.throttle > 20 && p.batteryCharge > 10;
+      const v8Active = p.throttle > 10;
+      const electricActive = isDischarging && p.electricPower > 50;
 
-      // Animated dots
-      if (active) {
-        const speed = 1200;
-        for (let i = 0; i < 3; i++) {
-          const p = ((now + i * (speed / 3)) % speed) / speed;
-          const px = x1 + (x2 - x1) * p;
-          const py = y1 + (y2 - y1) * p;
-          ctx.beginPath();
-          ctx.arc(px, py, 3, 0, Math.PI * 2);
-          ctx.fillStyle = color;
-          ctx.shadowColor = color;
-          ctx.shadowBlur = 8;
-          ctx.fill();
-          ctx.shadowBlur = 0;
+      const now = performance.now();
+
+      const drawFlowLine = (x1, y1, x2, y2, active, color, reverse) => {
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.strokeStyle = active ? color : 'rgba(255,255,255,0.08)';
+        ctx.lineWidth = active ? 3 : 1;
+        if (active) { ctx.shadowColor = color; ctx.shadowBlur = 10; }
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        if (active) {
+          const speed = 1200;
+          for (let i = 0; i < 3; i++) {
+            let t = ((now + i * (speed / 3)) % speed) / speed;
+            if (reverse) t = 1 - t;
+            const px = x1 + (x2 - x1) * t;
+            const py = y1 + (y2 - y1) * t;
+            ctx.beginPath();
+            ctx.arc(px, py, 3, 0, Math.PI * 2);
+            ctx.fillStyle = color;
+            ctx.shadowColor = color;
+            ctx.shadowBlur = 8;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+          }
         }
+      };
+
+      const drawBox = (x, y, w, h, label, sublabel, color, active) => {
+        ctx.beginPath();
+        ctx.roundRect(x, y - h / 2, w, h, 8);
+        ctx.fillStyle = active ? `${color}20` : 'rgba(255,255,255,0.03)';
+        ctx.strokeStyle = active ? color : 'rgba(255,255,255,0.15)';
+        ctx.lineWidth = active ? 2 : 1;
+        if (active) { ctx.shadowColor = color; ctx.shadowBlur = 15; }
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        ctx.font = 'bold 11px system-ui';
+        ctx.fillStyle = active ? color : 'rgba(255,255,255,0.5)';
+        ctx.textAlign = 'center';
+        ctx.fillText(label, x + w / 2, y - 2);
+        if (sublabel) {
+          ctx.font = '10px monospace';
+          ctx.fillStyle = active ? color : 'rgba(255,255,255,0.3)';
+          ctx.fillText(sublabel, x + w / 2, y + 14);
+        }
+      };
+
+      // Main flow: Battery → Engine (reverse on regen)
+      drawFlowLine(batteryX + boxW, centerY, engineX, centerY,
+        isDischarging || isCharging, isCharging ? '#22c55e' : p.accentColor, isCharging);
+      // Engine → Wheels
+      drawFlowLine(engineX + boxW, centerY, wheelsX, centerY, v8Active, '#ff6b00', false);
+
+      // Electric motor paths
+      if (electricActive) {
+        const motorBoxW = boxW * 0.7;
+        const motor1X = (batteryX + boxW + engineX) / 2 - motorBoxW / 2;
+        const motor2X = (engineX + boxW + wheelsX) / 2 - motorBoxW / 2;
+
+        drawFlowLine(batteryX + boxW / 2, centerY - boxH / 2, motor1X + motorBoxW / 2, motorY + boxH * 0.35 / 2, true, p.accentColor, false);
+        drawFlowLine(motor1X + motorBoxW / 2, motorY + boxH * 0.35 / 2, wheelsX + boxW / 2, centerY - boxH / 2, true, '#22c55e', false);
+        drawFlowLine(engineX + boxW / 2, centerY - boxH / 2, motor2X + motorBoxW / 2, motorY + boxH * 0.35 / 2, true, p.accentColor, false);
+        drawFlowLine(motor2X + motorBoxW / 2, motorY + boxH * 0.35 / 2, wheelsX + boxW / 2, centerY - boxH / 2, true, '#22c55e', false);
+
+        drawBox(motor1X, motorY, motorBoxW, boxH * 0.7, 'FRONT', 'MOTOR', '#22c55e', true);
+        drawBox(motor2X, motorY, motorBoxW, boxH * 0.7, 'REAR', 'MOTOR', '#22c55e', true);
+      }
+
+      drawBox(batteryX, centerY, boxW, boxH, 'BATTERY', `${Math.round(p.batteryCharge)}%`, p.accentColor, p.batteryCharge > 20);
+      drawBox(engineX, centerY, boxW, boxH, 'V8 ENGINE', `${Math.round(p.rpm)} RPM`, '#ff6b00', v8Active);
+      drawBox(wheelsX, centerY, boxW, boxH, 'WHEELS', p.throttle > 0 ? 'DRIVE' : 'IDLE', '#22c55e', p.throttle > 0);
+
+      if (isCharging) {
+        ctx.font = '9px system-ui';
+        ctx.fillStyle = '#22c55e';
+        ctx.textAlign = 'center';
+        ctx.fillText('REGEN', (batteryX + boxW + engineX) / 2, centerY - 12);
       }
     };
 
-    // Draw box helper
-    const drawBox = (x, y, w, h, label, sublabel, color, active) => {
-      ctx.beginPath();
-      ctx.roundRect(x, y - h / 2, w, h, 8);
-      ctx.fillStyle = active ? `${color}20` : 'rgba(255,255,255,0.03)';
-      ctx.strokeStyle = active ? color : 'rgba(255,255,255,0.15)';
-      ctx.lineWidth = active ? 2 : 1;
-      if (active) {
-        ctx.shadowColor = color;
-        ctx.shadowBlur = 15;
-      }
-      ctx.fill();
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-
-      ctx.font = 'bold 11px system-ui';
-      ctx.fillStyle = active ? color : 'rgba(255,255,255,0.5)';
-      ctx.textAlign = 'center';
-      ctx.fillText(label, x + w / 2, y - 2);
-
-      if (sublabel) {
-        ctx.font = '10px monospace';
-        ctx.fillStyle = active ? color : 'rgba(255,255,255,0.3)';
-        ctx.fillText(sublabel, x + w / 2, y + 14);
-      }
-    };
-
-    // Main flow: Battery → Engine → Wheels
-    drawFlowLine(batteryX + boxW, centerY, engineX, centerY, isDischarging || isCharging, isCharging ? '#22c55e' : accentColor);
-    drawFlowLine(engineX + boxW, centerY, wheelsX, centerY, v8Active, '#ff6b00');
-
-    // Electric motor flow: Battery → Motors → Wheels (above main line)
-    if (electricActive) {
-      const motorBoxW = boxW * 0.7;
-      const motor1X = (batteryX + boxW + engineX) / 2 - motorBoxW / 2;
-      const motor2X = (engineX + boxW + wheelsX) / 2 - motorBoxW / 2;
-
-      drawFlowLine(batteryX + boxW / 2, centerY - boxH / 2, motor1X + motorBoxW / 2, motorY + boxH * 0.35 / 2, true, accentColor);
-      drawFlowLine(motor1X + motorBoxW / 2, motorY + boxH * 0.35 / 2, wheelsX + boxW / 2, centerY - boxH / 2, true, '#22c55e');
-
-      drawFlowLine(engineX + boxW / 2, centerY - boxH / 2, motor2X + motorBoxW / 2, motorY + boxH * 0.35 / 2, true, accentColor);
-      drawFlowLine(motor2X + motorBoxW / 2, motorY + boxH * 0.35 / 2, wheelsX + boxW / 2, centerY - boxH / 2, true, '#22c55e');
-
-      drawBox(motor1X, motorY, motorBoxW, boxH * 0.7, 'FRONT', 'MOTOR', '#22c55e', true);
-      drawBox(motor2X, motorY, motorBoxW, boxH * 0.7, 'REAR', 'MOTOR', '#22c55e', true);
-    }
-
-    // Draw main boxes
-    drawBox(batteryX, centerY, boxW, boxH, 'BATTERY', `${Math.round(batteryCharge)}%`, accentColor, batteryCharge > 20);
-    drawBox(engineX, centerY, boxW, boxH, 'V8 ENGINE', `${Math.round(rpm)} RPM`, '#ff6b00', v8Active);
-    drawBox(wheelsX, centerY, boxW, boxH, 'WHEELS', throttle > 0 ? 'DRIVE' : 'IDLE', '#22c55e', throttle > 0);
-
-    // Regen indicator
-    if (isCharging) {
-      ctx.font = '9px system-ui';
-      ctx.fillStyle = '#22c55e';
-      ctx.textAlign = 'center';
-      ctx.fillText('REGEN', (batteryX + boxW + engineX) / 2, centerY - 12);
-    }
-
-  }, [batteryCharge, electricPower, throttle, rpm, accentColor, accentRgb]);
+    animRef.current = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(animRef.current);
+  }, []);
 
   return (
     <canvas ref={canvasRef} className="w-full h-full" style={{ minHeight: '120px' }} />

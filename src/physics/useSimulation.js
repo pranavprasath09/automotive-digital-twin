@@ -126,9 +126,10 @@ export function useSimulation(vehicle) {
         const minRise = (prev.throttle / 100) * 800 * (1 - speedRatio * 0.9);
         newRpm = prev.rpm + Math.max(netRise, minRise) * dt;
       } else {
-        // Off-throttle: aggressive engine braking — RPM falls fast
-        // Higher gears = faster RPM drop (more engine braking effect)
-        const brakingRate = 1500 + (prev.speed / maxSpeed) * 2000;
+        // Off-throttle: smooth progressive engine braking
+        // Lower gears = more engine braking, higher gears = gentle coast
+        const gearBraking = currentRatio / ratios[0]; // 1.0 in 1st, ~0.17 in 7th
+        const brakingRate = 400 + gearBraking * 500 + (prev.speed / maxSpeed) * 300;
         newRpm = prev.rpm - brakingRate * dt;
       }
       newRpm = Math.max(v.engine.idleRpm, Math.min(v.engine.redline, newRpm));
@@ -146,10 +147,10 @@ export function useSimulation(vehicle) {
         newGear = prev.gear + 1;
         const ratioDrop = ratios[newGear - 1] / ratios[prev.gear - 1];
         newRpm = Math.max(minPostShiftRpm, newRpm * ratioDrop);
-      } else if (newRpm <= v.engine.idleRpm * 1.8 && prev.gear > 1 && prev.throttle < 15) {
-        // Coast downshift — triggers early and fast during deceleration
+      } else if (newRpm <= v.engine.redline * 0.25 && prev.gear > 1 && prev.throttle < 15) {
+        // Coast downshift — only when RPM drops to 25% of redline
         newGear = prev.gear - 1;
-        newRpm = Math.min(v.engine.redline * 0.6, newRpm * (ratios[newGear - 1] / ratios[prev.gear - 1]));
+        newRpm = Math.min(v.engine.redline * 0.55, newRpm * (ratios[newGear - 1] / ratios[prev.gear - 1]));
       } else if (prev.throttle > 80 && newRpm < v.engine.redline * 0.45 && prev.gear > 1) {
         // Kickdown — aggressive downshift under heavy throttle at low RPM
         newGear = prev.gear - 1;

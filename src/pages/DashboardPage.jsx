@@ -149,8 +149,8 @@ function TachometerNeedle({ rpm, redline }) {
   );
 }
 
-// RPM Display — centered in gauge, REDLINE below arc
-function TachometerDisplay({ rpm, redline, accentColor }) {
+// RPM Display — centered in gauge, clean with no redline text
+function TachometerDisplay({ rpm, accentColor }) {
   return (
     <g>
       <text
@@ -177,17 +177,6 @@ function TachometerDisplay({ rpm, redline, accentColor }) {
       >
         RPM
       </text>
-      <text
-        x="100"
-        y="192"
-        fill="#ff3333"
-        fontSize="8"
-        fontFamily="monospace"
-        textAnchor="middle"
-        dominantBaseline="middle"
-      >
-        REDLINE {redline.toLocaleString()}
-      </text>
     </g>
   );
 }
@@ -205,14 +194,14 @@ function Tachometer({ rpm, redline, accentColor }) {
         >
           <TachometerFace redline={redline} accentColor={accentColor} />
           <TachometerNeedle rpm={rpm} redline={redline} />
-          <TachometerDisplay rpm={rpm} redline={redline} accentColor={accentColor} />
+          <TachometerDisplay rpm={rpm} accentColor={accentColor} />
         </svg>
       </div>
     </div>
   );
 }
 
-// Circular gauge for torque/power
+// Circular gauge for torque/power — glow follows arc shape only
 function CircularGauge({ value, maxValue, label, unit, accentColor, accentRgb, icon: Icon }) {
   const percentage = Math.min(100, (value / maxValue) * 100);
   const circumference = 2 * Math.PI * 45;
@@ -220,14 +209,18 @@ function CircularGauge({ value, maxValue, label, unit, accentColor, accentRgb, i
 
   return (
     <div
-      className="rounded-2xl p-6 border flex flex-col items-center justify-center"
+      className="rounded-2xl p-6 flex flex-col items-center justify-center"
       style={{
         backgroundColor: 'rgba(255,255,255,0.03)',
-        borderColor: 'rgba(255,255,255,0.08)',
+        border: '1px solid rgba(255,255,255,0.08)',
       }}
     >
       <div className="relative w-32 h-32">
-        <svg className="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+        <svg
+          className="w-full h-full transform -rotate-90"
+          viewBox="0 0 100 100"
+          overflow="visible"
+        >
           <circle
             cx="50"
             cy="50"
@@ -248,7 +241,7 @@ function CircularGauge({ value, maxValue, label, unit, accentColor, accentRgb, i
             strokeDashoffset={strokeDashoffset}
             style={{
               transition: 'stroke-dashoffset 0.1s ease-out',
-              filter: `drop-shadow(0 0 8px ${accentColor})`,
+              filter: `drop-shadow(0 0 6px ${accentColor})`,
             }}
           />
         </svg>
