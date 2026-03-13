@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, Suspense } from 'react';
 
 // ─── Loading Screen ──────────────────────────────────────────────
 const LoadingScreen = React.memo(function LoadingScreen({ vehicleName, accentColor, accentRgb }) {
@@ -71,8 +71,8 @@ const InfoPanel = React.memo(function InfoPanel({ title, items, accentColor, acc
 
   const positionClasses = useMemo(() => {
     switch (corner) {
-      case 'tl': return 'top-4 left-4';
-      case 'tr': return 'top-4 right-4';
+      case 'tl': return 'top-24 left-4';
+      case 'tr': return 'top-24 right-4';
       case 'bl': return 'bottom-20 left-4';
       case 'br': return 'bottom-20 right-4';
       default: return '';
@@ -244,14 +244,6 @@ export const ShowcaseLayout = React.memo(function ShowcaseLayout({
   specs,
   children, // 3D scene
 }) {
-  const [sceneReady, setSceneReady] = useState(false);
-
-  useEffect(() => {
-    // Give the 3D scene a moment to load
-    const timer = setTimeout(() => setSceneReady(true), 500);
-    return () => clearTimeout(timer);
-  }, []);
-
   return (
     <div className="h-full w-full relative overflow-hidden" style={{ backgroundColor: '#0a0a0f' }}>
       {/* Scanline overlay */}

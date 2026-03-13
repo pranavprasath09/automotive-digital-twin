@@ -8,12 +8,11 @@ const TARGET_SIZE = 3.6; // longest dimension in world units
 const MODEL_Y_OFFSET = 0; // sits on ground plane at y=0
 
 // ─── Vehicle Model ───────────────────────────────────────────────
-const VehicleModel = React.memo(function VehicleModel({ modelPath, mouseTarget }) {
+const VehicleModel = React.memo(function VehicleModel({ modelPath, mouseTarget, lastInteractionRef }) {
   const gltf = useGLTF(modelPath);
   const wrapperRef = useRef();
   const currentRotation = useRef({ x: 0, y: 0 });
   const baseRotation = useRef(0);
-  const lastInteraction = useRef(0);
 
   // Process the model: normalize scale and center at origin
   const { processedScene, modelCenter } = useMemo(() => {
@@ -71,7 +70,7 @@ const VehicleModel = React.memo(function VehicleModel({ modelPath, mouseTarget }
     const now = performance.now();
 
     // Slow base rotation when idle
-    if (now - lastInteraction.current > 2000) {
+    if (now - (lastInteractionRef?.current || 0) > 2000) {
       baseRotation.current += 0.001;
     }
 
@@ -231,11 +230,14 @@ export const ShowcaseScene = React.memo(function ShowcaseScene({ modelPath, acce
     return () => ro.disconnect();
   }, []);
 
+  const lastInteractionRef = useRef(0);
+
   const handleMouseMove = useCallback((e) => {
     const b = boundsRef.current;
     if (b.width === 0) return;
     mouseTarget.current.x = ((e.clientX - b.left) / b.width - 0.5) * 2;
     mouseTarget.current.y = ((e.clientY - b.top) / b.height - 0.5) * 2;
+    lastInteractionRef.current = performance.now();
   }, []);
 
   const handleMouseLeave = useCallback(() => {
@@ -263,6 +265,7 @@ export const ShowcaseScene = React.memo(function ShowcaseScene({ modelPath, acce
           <VehicleModel
             modelPath={modelPath}
             mouseTarget={mouseTarget}
+            lastInteractionRef={lastInteractionRef}
           />
           <GroundPlane accentColor={accentColor} />
           <Environment preset="studio" background={false} />

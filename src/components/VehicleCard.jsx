@@ -259,7 +259,7 @@ export function VehicleCard({ vehicle, accent, onSelect, onShowcase, position })
                 e.currentTarget.style.boxShadow = 'none';
               }}
             >
-              <Box className="w-5 h-5 text-gray-400 group-hover/show:text-white transition-colors" style={{ color: `rgba(${accentRgb}, 0.6)` }} />
+              <Box className="w-5 h-5 text-gray-400 transition-colors group-hover/show:text-white" />
               <span className="text-sm font-light tracking-wide text-gray-400 group-hover/show:text-white transition-colors">
                 3D Showcase
               </span>

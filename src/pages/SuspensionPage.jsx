@@ -343,19 +343,20 @@ function AnimatedCarVisualization({ vehicle, state, suspension, accentColor, acc
         ctx.textAlign = 'center';
         ctx.fillText('WEIGHT \u2192', cx, ay + 14);
       } else if (st.throttle === 0 && st.speed > 5) {
+        const brakeColor = accent === '#00f5ff' ? '#ff6b00' : '#ff3366';
         const ay = cy - carH * 0.38;
         ctx.beginPath();
         ctx.moveTo(cx, ay);
         ctx.lineTo(cx - arrowLen * 0.6, ay + arrowLen);
         ctx.lineTo(cx + arrowLen * 0.6, ay + arrowLen);
         ctx.closePath();
-        ctx.fillStyle = '#ff6b00';
-        ctx.shadowColor = '#ff6b00';
+        ctx.fillStyle = brakeColor;
+        ctx.shadowColor = brakeColor;
         ctx.shadowBlur = 12;
         ctx.fill();
         ctx.shadowBlur = 0;
         ctx.font = '9px system-ui';
-        ctx.fillStyle = '#ff6b00';
+        ctx.fillStyle = brakeColor;
         ctx.textAlign = 'center';
         ctx.fillText('\u2190 WEIGHT', cx, ay - 10);
       }
@@ -530,8 +531,10 @@ export function SuspensionPage({ vehicle, simulation, accentColor, accentRgb }) 
                     className="h-full rounded-r-full transition-all duration-300"
                     style={{
                       width: `${suspension.rearWeight}%`,
-                      background: 'linear-gradient(90deg, rgba(255,107,0,0.6), #ff6b00)',
-                      boxShadow: '0 0 10px #ff6b00',
+                      background: accentColor === '#00f5ff'
+                        ? 'linear-gradient(90deg, rgba(255,107,0,0.6), #ff6b00)'
+                        : 'linear-gradient(90deg, rgba(255,51,102,0.6), #ff3366)',
+                      boxShadow: accentColor === '#00f5ff' ? '0 0 10px #ff6b00' : '0 0 10px #ff3366',
                     }}
                   />
                 </div>
@@ -539,8 +542,11 @@ export function SuspensionPage({ vehicle, simulation, accentColor, accentRgb }) 
 
               <div className="flex-1 text-center">
                 <div
-                  className="text-4xl font-mono font-light text-orange-400"
-                  style={{ textShadow: '0 0 20px rgba(255,107,0,0.4)' }}
+                  className="text-4xl font-mono font-light"
+                  style={{
+                    color: accentColor === '#00f5ff' ? '#ff6b00' : '#ff3366',
+                    textShadow: accentColor === '#00f5ff' ? '0 0 20px rgba(255,107,0,0.4)' : '0 0 20px rgba(255,51,102,0.4)',
+                  }}
                 >
                   {suspension.rearWeight}%
                 </div>

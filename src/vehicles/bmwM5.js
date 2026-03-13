@@ -20,7 +20,7 @@ export const bmwM5 = {
   transmission: {
     type: '7-speed DCT',
     gears: 7,
-    ratios: [4.78, 3.14, 2.11, 1.60, 1.19, 1.00, 0.84],
+    ratios: [4.78, 3.14, 2.11, 1.667, 1.285, 1.00, 0.84],
     finalDrive: 3.15,
   },
   drivetrain: 'RWD',
@@ -36,18 +36,19 @@ export const bmwM5 = {
 };
 
 // Torque curve (RPM -> torque multiplier) - flat torque band typical of turbo
+// S63 twin-turbo: flat 680 Nm from 1500-5750 RPM, peak 560 HP at 6000
 export const bmwM5TorqueCurve = [
   { rpm: 1000, torque: 0.55, hp: 0.10 },
-  { rpm: 1500, torque: 0.92, hp: 0.18 },
+  { rpm: 1500, torque: 1.00, hp: 0.22 },
   { rpm: 2000, torque: 1.00, hp: 0.28 },
   { rpm: 2500, torque: 1.00, hp: 0.38 },
   { rpm: 3000, torque: 1.00, hp: 0.48 },
   { rpm: 3500, torque: 1.00, hp: 0.58 },
   { rpm: 4000, torque: 1.00, hp: 0.68 },
-  { rpm: 4500, torque: 0.98, hp: 0.78 },
-  { rpm: 5000, torque: 0.95, hp: 0.88 },
-  { rpm: 5500, torque: 0.90, hp: 0.95 },
-  { rpm: 6000, torque: 0.85, hp: 1.00 },
+  { rpm: 4500, torque: 1.00, hp: 0.78 },
+  { rpm: 5000, torque: 1.00, hp: 0.88 },
+  { rpm: 5500, torque: 1.00, hp: 0.95 },
+  { rpm: 6000, torque: 0.88, hp: 1.00 },
   { rpm: 6500, torque: 0.78, hp: 0.95 },
   { rpm: 7000, torque: 0.68, hp: 0.85 },
   { rpm: 7200, torque: 0.62, hp: 0.78 },

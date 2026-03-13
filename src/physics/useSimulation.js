@@ -92,31 +92,40 @@ export function useSimulation(vehicle) {
           batteryCharge = Math.min(100, prev.batteryCharge + dt * 0.3);
         }
       } else {
-        const targetBoost = (prev.throttle / 100) * v.maxBoost;
-        const boostRate = prev.throttle > 20 ? 3.0 : -2.0;
+        // Turbo spool depends on RPM — no meaningful boost below 2000 RPM
+        const rpmFactor = Math.max(0, Math.min(1, (prev.rpm - 1500) / 2000));
+        const targetBoost = (prev.throttle / 100) * v.maxBoost * rpmFactor;
+        const boostRate = prev.throttle > 20 && prev.rpm > 1500 ? 3.0 : -2.0;
         turboBoost = Math.max(0, Math.min(v.maxBoost, prev.turboBoost + boostRate * dt * (targetBoost > prev.turboBoost ? 1 : -1)));
         boostPsi = turboBoost * 14.5;
 
-        const boostMultiplier = 1 + (turboBoost / v.maxBoost) * 0.3;
-        baseTorque *= boostMultiplier;
-        baseHp *= boostMultiplier;
+        // Turbo boost is already accounted for in the torque curve — no additional multiplier
+        baseTorque += turboBoost * (v.engine.maxTorque * 0.15);
+        baseHp += turboBoost * (v.engine.maxHorsepower * 0.15);
       }
 
-      // RPM dynamics
+      // RPM dynamics — gear-dependent rise rate
       let newRpm = prev.rpm;
-      const throttleForce = prev.throttle > 0 ? (prev.throttle / 100) * 2500 : -800;
+      const gearFactor = v.transmission.ratios[prev.gear - 1] / v.transmission.ratios[0]; // higher gear = slower RPM rise
+      const throttleForce = prev.throttle > 0 ? (prev.throttle / 100) * 2500 * gearFactor : -800;
       const loadForce = prev.speed * 5;
       const rpmChange = (throttleForce - loadForce) * dt;
       newRpm = Math.max(v.engine.idleRpm, Math.min(v.engine.redline, prev.rpm + rpmChange));
 
-      // Auto gear shift
+      // Auto gear shift — use actual gear ratios for RPM drop/rise
       let newGear = prev.gear;
+      const ratios = v.transmission.ratios;
       if (newRpm >= v.engine.redline * 0.95 && prev.gear < v.transmission.gears) {
         newGear = prev.gear + 1;
-        newRpm = newRpm * 0.65;
+        newRpm = newRpm * (ratios[newGear - 1] / ratios[prev.gear - 1]);
       } else if (newRpm <= v.engine.idleRpm * 1.3 && prev.gear > 1 && prev.throttle < 20) {
+        // Coast downshift
         newGear = prev.gear - 1;
-        newRpm = newRpm * 1.4;
+        newRpm = newRpm * (ratios[newGear - 1] / ratios[prev.gear - 1]);
+      } else if (prev.throttle > 80 && newRpm < v.engine.redline * 0.5 && prev.gear > 1) {
+        // Kickdown — aggressive downshift under heavy throttle at low RPM
+        newGear = prev.gear - 1;
+        newRpm = Math.min(v.engine.redline * 0.9, newRpm * (ratios[newGear - 1] / ratios[prev.gear - 1]));
       }
 
       // Calculate speed
@@ -132,12 +141,16 @@ export function useSimulation(vehicle) {
       const cappedTorque = Math.min(baseTorque, v.engine.maxTorque * 1.1);
       const cappedHp = Math.min(baseHp, v.engine.maxHorsepower);
 
-      // Smooth traction — physics-based, no random jitter
+      // Smooth traction — physics-based, speed + gear dependent
       const maxTraction = v.drivetrain === 'AWD' ? 100 : 85;
       const torqueRatio = cappedTorque / v.engine.maxTorque;
       const throttleRatio = prev.throttle / 100;
-      const tractionLoss = torqueRatio * throttleRatio * 20;
-      const targetTraction = Math.max(60, maxTraction - tractionLoss);
+      // Lower gears = more wheel torque = more traction loss
+      const gearMultiplier = newGear <= 2 ? 1.5 : newGear <= 4 ? 1.0 : 0.7;
+      // Low speed = less grip available
+      const speedGrip = Math.min(1, newSpeed / 60);
+      const tractionLoss = torqueRatio * throttleRatio * 25 * gearMultiplier * (1.2 - speedGrip * 0.4);
+      const targetTraction = Math.max(50, maxTraction - tractionLoss);
       // Smooth lerp toward target traction (no random noise)
       smoothTractionRef.current += (targetTraction - smoothTractionRef.current) * Math.min(1, dt * 5);
 

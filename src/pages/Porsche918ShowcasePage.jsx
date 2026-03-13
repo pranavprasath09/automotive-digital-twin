@@ -28,7 +28,7 @@ const PANELS = {
       'Fuel consumption: 3.1 L/100 km (hybrid efficiency)',
       'Braking 100–0: 30.2 meters',
       'Lateral G force: 1.3 G',
-      'Power to weight: 659 hp/tonne',
+      'Power to weight: 529 hp/tonne',
     ],
   },
   bottomLeft: {
@@ -47,7 +47,7 @@ const PANELS = {
   bottomRight: {
     title: 'Engineering Innovation',
     items: [
-      'World\'s first: street legal car with over 600 hp/tonne',
+      'World\'s first: plug-in hybrid to lap the Nürburgring under 7 minutes',
       'Plug-in hybrid system: 6.8 kWh lithium-ion battery',
       'Four modes: E-Power, Hybrid, Race Hybrid, Hot Lap',
       'Torque vectoring: individual motor control per axle',

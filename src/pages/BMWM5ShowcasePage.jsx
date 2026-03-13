@@ -14,7 +14,7 @@ const PANELS = {
       'First M5 to use a turbocharged engine — broke M division tradition',
       'Engine developed in partnership with BMW Motorsport',
       'S63 engine hand-assembled at Munich, each signed by its builder',
-      '2012 World Performance Car of the Year award winner',
+      'Named one of the top 10 performance sedans of the decade by multiple outlets',
       'Used by European police forces as a pursuit vehicle',
     ],
   },
@@ -34,7 +34,7 @@ const PANELS = {
   bottomLeft: {
     title: 'Design & Engineering',
     items: [
-      'Chief Engineer: Albert Biermann (now Hyundai N division head)',
+      'Chief Engineer: Albert Biermann (later led Hyundai N division, retired 2022)',
       'Design: Hofmeister kink preserved, subtle M-specific flares',
       'Engine block: aluminum alloy, forged steel crankshaft',
       'Twin scroll turbos reduce lag by 40% vs single scroll',

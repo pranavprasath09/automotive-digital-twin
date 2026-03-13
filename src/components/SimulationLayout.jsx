@@ -164,9 +164,9 @@ export function SimulationLayout({ vehicle, onBack }) {
 
       {/* Main content */}
       <main className="flex-1 flex flex-col overflow-hidden">
-        {/* Top header — hidden on showcase page */}
-        {!isShowcase && <header
-          className="h-16 border-b flex items-center justify-between px-8"
+        {/* Top header — collapsed on showcase page to prevent layout jump */}
+        <header
+          className={`border-b flex items-center justify-between px-8 transition-all duration-300 overflow-hidden ${isShowcase ? 'h-0 border-transparent' : 'h-16'}`}
           style={{
             backgroundColor: 'rgba(12,12,18,0.8)',
             borderColor: 'rgba(255,255,255,0.06)',
@@ -253,7 +253,7 @@ export function SimulationLayout({ vehicle, onBack }) {
               </span>
             </div>
           </div>
-        </header>}
+        </header>
 
         {/* Page content */}
         <div className="flex-1 overflow-hidden">{renderPage()}</div>

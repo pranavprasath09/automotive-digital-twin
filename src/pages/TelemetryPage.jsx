@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
 import {
-  LineChart,
   Line,
   XAxis,
   YAxis,
@@ -430,7 +429,7 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
                 <DataFeed icon={Activity} label="Electric Power" value={Math.round(state.electricPower)} unit="kW" color="#00f5ff" />
                 <DataFeed icon={TrendingUp} label="Regen Active" value={state.throttle < 10 ? 'Yes' : 'No'} unit="" color={state.throttle < 10 ? '#22c55e' : '#666'} />
                 <DataFeed icon={Gauge} label="Total System Power" value={Math.round(state.horsepower + state.electricPower * 1.34)} unit="HP" />
-                <DataFeed icon={Radio} label="Drive Mode" value="E-Hybrid" unit="" />
+                <DataFeed icon={Radio} label="Drive Mode" value={state.hybridMode === 'hybrid' ? 'Hybrid' : state.hybridMode === 'electric' ? 'E-Power' : 'Sport'} unit="" />
               </div>
             </>
           ) : (
@@ -458,7 +457,7 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
           }}
         >
           <LapTimer
-            isRunning={state.throttle > 0}
+            isRunning={state.speed > 1}
             accentColor={accentColor}
             accentRgb={accentRgb}
           />

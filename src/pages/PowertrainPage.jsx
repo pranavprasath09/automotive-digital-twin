@@ -216,14 +216,26 @@ function TurboVisualization({ boostPsi, maxBoostPsi, throttle, accentColor, acce
                 boxShadow: isSpooling ? `0 0 ${10 + percentage * 0.3}px rgba(${accentRgb}, ${0.2 + percentage * 0.005})` : 'none',
               }}
             >
-              <div
-                className="w-8 h-8 rounded-full"
+              <svg
+                width="32"
+                height="32"
+                viewBox="0 0 32 32"
                 style={{
-                  backgroundColor: accentColor,
                   opacity: isSpooling ? 0.3 + (percentage / 100) * 0.7 : 0.2,
                   animation: spinSpeed > 0 ? `spin ${spinSpeed}s linear infinite` : 'none',
                 }}
-              />
+              >
+                {/* 6-blade turbine */}
+                {[0, 60, 120, 180, 240, 300].map((angle) => (
+                  <path
+                    key={angle}
+                    d="M16 16 L16 4 Q20 8 16 16"
+                    fill={accentColor}
+                    transform={`rotate(${angle} 16 16)`}
+                  />
+                ))}
+                <circle cx="16" cy="16" r="3" fill={accentColor} />
+              </svg>
             </div>
             <span className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-xs text-gray-500">
               T{turbo}
@@ -429,13 +441,13 @@ export function PowertrainPage({ vehicle, simulation, accentColor, accentRgb }) 
             <div
               className="text-center p-5 rounded-xl border"
               style={{
-                backgroundColor: 'rgba(255,107,0,0.08)',
-                borderColor: 'rgba(255,107,0,0.2)',
+                backgroundColor: `${hpColor}14`,
+                borderColor: `${hpColor}33`,
               }}
             >
               <div
-                className="text-4xl font-mono font-light text-orange-400"
-                style={{ textShadow: '0 0 25px rgba(255,107,0,0.5)' }}
+                className="text-4xl font-mono font-light"
+                style={{ color: hpColor, textShadow: `0 0 25px ${hpColor}80` }}
               >
                 {Math.round(state.horsepower)}
               </div>

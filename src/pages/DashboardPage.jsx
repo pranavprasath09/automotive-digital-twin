@@ -71,7 +71,7 @@ const TachometerFace = memo(function TachometerFace({ redline, accentColor }) {
       <path
         d={createArc(startAngle, cyanEndAngle, 85)}
         fill="none"
-        stroke="#00f5ff"
+        stroke={accentColor}
         strokeWidth="4"
         strokeLinecap="round"
       />
@@ -193,7 +193,7 @@ function TachometerDisplay({ rpm, redline, accentColor }) {
 }
 
 // Main Tachometer
-function Tachometer({ rpm, redline, idleRpm, accentColor, accentRgb }) {
+function Tachometer({ rpm, redline, accentColor }) {
   return (
     <div className="w-full h-full flex items-center justify-center p-4">
       <div style={{ width: '280px', height: '280px' }}>
@@ -204,7 +204,7 @@ function Tachometer({ rpm, redline, idleRpm, accentColor, accentRgb }) {
           style={{ display: 'block' }}
         >
           <TachometerFace redline={redline} accentColor={accentColor} />
-          <TachometerNeedle rpm={rpm} redline={redline} accentColor={accentColor} />
+          <TachometerNeedle rpm={rpm} redline={redline} />
           <TachometerDisplay rpm={rpm} redline={redline} accentColor={accentColor} />
         </svg>
       </div>
@@ -397,9 +397,9 @@ export function DashboardPage({ vehicle, simulation, accentColor, accentRgb }) {
     return () => clearInterval(interval);
   }, []);
 
-  // Power gauge uses vehicle accent for torque, complementary for power
-  const powerAccentColor = accentColor === '#00f5ff' ? '#a855f7' : '#ff6b00';
-  const powerAccentRgb = accentColor === '#00f5ff' ? '168, 85, 247' : '255, 107, 0';
+  // Power gauge uses a differentiated color from torque
+  const powerAccentColor = accentColor === '#00f5ff' ? '#a855f7' : '#ff3366';
+  const powerAccentRgb = accentColor === '#00f5ff' ? '168, 85, 247' : '255, 51, 102';
 
   return (
     <div className={`h-full overflow-hidden p-6 flex gap-6 transition-all duration-700 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
@@ -415,9 +415,7 @@ export function DashboardPage({ vehicle, simulation, accentColor, accentRgb }) {
           <Tachometer
             rpm={state.rpm}
             redline={vehicle.engine.redline}
-            idleRpm={vehicle.engine.idleRpm}
             accentColor={accentColor}
-            accentRgb={accentRgb}
           />
         </div>
 
