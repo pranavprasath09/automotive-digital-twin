@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Gauge, Settings, Activity, Zap, Cog, ArrowRight, Play } from 'lucide-react';
+import { Gauge, Settings, Activity, Zap, Cog, ArrowRight, Play, Box } from 'lucide-react';
 
 const FEATURES = [
   { id: 'powertrain', label: 'Powertrain', desc: 'Torque & HP curves', icon: Gauge },
@@ -8,7 +8,7 @@ const FEATURES = [
   { id: 'telemetry', label: 'Telemetry', desc: 'Live data feeds', icon: Zap },
 ];
 
-export function VehicleCard({ vehicle, accent, onSelect, position }) {
+export function VehicleCard({ vehicle, accent, onSelect, onShowcase, position }) {
   const [isVisible, setIsVisible] = useState(false);
   const [mousePos, setMousePos] = useState({ x: 50, y: 50 });
 
@@ -238,40 +238,68 @@ export function VehicleCard({ vehicle, accent, onSelect, position }) {
             })}
           </div>
 
-          {/* Launch Simulation button - full width */}
-          <button
-            onClick={onSelect}
-            className="w-full flex items-center justify-center gap-4 py-5 rounded-xl border transition-all duration-300 group/btn cursor-pointer"
-            style={{
-              backgroundColor: `rgba(${accentRgb}, 0.1)`,
-              borderColor: `rgba(${accentRgb}, 0.25)`,
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = `rgba(${accentRgb}, 0.2)`;
-              e.currentTarget.style.borderColor = accentColor;
-              e.currentTarget.style.boxShadow = `0 0 30px rgba(${accentRgb}, 0.3)`;
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = `rgba(${accentRgb}, 0.1)`;
-              e.currentTarget.style.borderColor = `rgba(${accentRgb}, 0.25)`;
-              e.currentTarget.style.boxShadow = 'none';
-            }}
-          >
-            <Play
-              className="w-5 h-5"
-              style={{ color: accentColor }}
-            />
-            <span
-              className="text-lg font-light tracking-wide"
-              style={{ color: accentColor }}
+          {/* Action buttons */}
+          <div className="flex gap-3">
+            {/* 3D Showcase button */}
+            <button
+              onClick={onShowcase}
+              className="flex-1 flex items-center justify-center gap-3 py-5 rounded-xl border transition-all duration-300 group/show cursor-pointer"
+              style={{
+                backgroundColor: 'rgba(255,255,255,0.03)',
+                borderColor: 'rgba(255,255,255,0.1)',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor = `rgba(${accentRgb}, 0.12)`;
+                e.currentTarget.style.borderColor = `rgba(${accentRgb}, 0.35)`;
+                e.currentTarget.style.boxShadow = `0 0 25px rgba(${accentRgb}, 0.2)`;
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.03)';
+                e.currentTarget.style.borderColor = 'rgba(255,255,255,0.1)';
+                e.currentTarget.style.boxShadow = 'none';
+              }}
             >
-              Launch Simulation
-            </span>
-            <ArrowRight
-              className="w-5 h-5 transition-transform duration-300 group-hover/btn:translate-x-2"
-              style={{ color: accentColor }}
-            />
-          </button>
+              <Box className="w-5 h-5 text-gray-400 group-hover/show:text-white transition-colors" style={{ color: `rgba(${accentRgb}, 0.6)` }} />
+              <span className="text-sm font-light tracking-wide text-gray-400 group-hover/show:text-white transition-colors">
+                3D Showcase
+              </span>
+            </button>
+
+            {/* Launch Simulation button */}
+            <button
+              onClick={onSelect}
+              className="flex-[1.5] flex items-center justify-center gap-4 py-5 rounded-xl border transition-all duration-300 group/btn cursor-pointer"
+              style={{
+                backgroundColor: `rgba(${accentRgb}, 0.1)`,
+                borderColor: `rgba(${accentRgb}, 0.25)`,
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor = `rgba(${accentRgb}, 0.2)`;
+                e.currentTarget.style.borderColor = accentColor;
+                e.currentTarget.style.boxShadow = `0 0 30px rgba(${accentRgb}, 0.3)`;
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = `rgba(${accentRgb}, 0.1)`;
+                e.currentTarget.style.borderColor = `rgba(${accentRgb}, 0.25)`;
+                e.currentTarget.style.boxShadow = 'none';
+              }}
+            >
+              <Play
+                className="w-5 h-5"
+                style={{ color: accentColor }}
+              />
+              <span
+                className="text-lg font-light tracking-wide"
+                style={{ color: accentColor }}
+              >
+                Launch Simulation
+              </span>
+              <ArrowRight
+                className="w-5 h-5 transition-transform duration-300 group-hover/btn:translate-x-2"
+                style={{ color: accentColor }}
+              />
+            </button>
+          </div>
         </div>
       </div>
 

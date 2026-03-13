@@ -1,23 +1,51 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { VehicleCard } from './components/VehicleCard';
 import { SimulationLayout } from './components/SimulationLayout';
+import { Porsche918ShowcasePage } from './pages/Porsche918ShowcasePage';
+import { BMWM5ShowcasePage } from './pages/BMWM5ShowcasePage';
 import { porsche918 } from './vehicles/porsche918';
 import { bmwM5 } from './vehicles/bmwM5';
 
 function App() {
-  const [selectedVehicle, setSelectedVehicle] = useState(null);
+  // null = landing, { mode: 'sim', vehicle } = simulation, 'showcase-918' | 'showcase-m5' = showcase
+  const [appState, setAppState] = useState(null);
 
-  const handleSelectVehicle = (vehicle) => {
-    setSelectedVehicle(vehicle);
-  };
+  const handleSelectVehicle = useCallback((vehicle) => {
+    setAppState({ mode: 'sim', vehicle });
+  }, []);
 
-  const handleBack = () => {
-    setSelectedVehicle(null);
-  };
+  const handleBack = useCallback(() => {
+    setAppState(null);
+  }, []);
+
+  const handleShowcase918 = useCallback(() => {
+    setAppState('showcase-918');
+  }, []);
+
+  const handleShowcaseM5 = useCallback(() => {
+    setAppState('showcase-m5');
+  }, []);
+
+  // Show showcase pages
+  if (appState === 'showcase-918') {
+    return (
+      <ShowcaseWrapper onBack={handleBack}>
+        <Porsche918ShowcasePage />
+      </ShowcaseWrapper>
+    );
+  }
+
+  if (appState === 'showcase-m5') {
+    return (
+      <ShowcaseWrapper onBack={handleBack}>
+        <BMWM5ShowcasePage />
+      </ShowcaseWrapper>
+    );
+  }
 
   // Show simulation layout when vehicle is selected
-  if (selectedVehicle) {
-    return <SimulationLayout vehicle={selectedVehicle} onBack={handleBack} />;
+  if (appState?.mode === 'sim') {
+    return <SimulationLayout vehicle={appState.vehicle} onBack={handleBack} />;
   }
 
   // Show landing page
@@ -79,6 +107,7 @@ function App() {
             accent="cyan"
             position="left"
             onSelect={() => handleSelectVehicle(porsche918)}
+            onShowcase={handleShowcase918}
           />
         </div>
 
@@ -113,9 +142,34 @@ function App() {
             accent="orange"
             position="right"
             onSelect={() => handleSelectVehicle(bmwM5)}
+            onShowcase={handleShowcaseM5}
           />
         </div>
       </main>
+    </div>
+  );
+}
+
+// ─── Showcase Wrapper with Back Button ───────────────────────────
+function ShowcaseWrapper({ onBack, children }) {
+  return (
+    <div className="h-screen w-screen relative overflow-hidden">
+      {children}
+      {/* Floating back button */}
+      <button
+        onClick={onBack}
+        className="absolute top-5 left-5 z-50 w-12 h-12 rounded-2xl bg-black/60 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all duration-300 flex items-center justify-center backdrop-blur-md group"
+      >
+        <svg
+          className="w-5 h-5 text-gray-400 group-hover:text-white transition-colors"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth={1.5}
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+        </svg>
+      </button>
     </div>
   );
 }

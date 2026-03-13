@@ -9,6 +9,7 @@ import {
   Play,
   Pause,
   RotateCcw,
+  Box,
 } from 'lucide-react';
 import { useSimulation } from '../physics/useSimulation';
 import { DashboardPage } from '../pages/DashboardPage';
@@ -16,6 +17,8 @@ import { PowertrainPage } from '../pages/PowertrainPage';
 import { TransmissionPage } from '../pages/TransmissionPage';
 import { SuspensionPage } from '../pages/SuspensionPage';
 import { TelemetryPage } from '../pages/TelemetryPage';
+import { Porsche918ShowcasePage } from '../pages/Porsche918ShowcasePage';
+import { BMWM5ShowcasePage } from '../pages/BMWM5ShowcasePage';
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -23,6 +26,7 @@ const NAV_ITEMS = [
   { id: 'transmission', label: 'Transmission', icon: Settings },
   { id: 'suspension', label: 'Suspension', icon: Activity },
   { id: 'telemetry', label: 'Telemetry', icon: LineChart },
+  { id: 'showcase', label: '3D Showcase', icon: Box },
 ];
 
 export function SimulationLayout({ vehicle, onBack }) {
@@ -31,6 +35,8 @@ export function SimulationLayout({ vehicle, onBack }) {
 
   const accentColor = vehicle.accentColor || '#00f5ff';
   const accentRgb = accentColor === '#00f5ff' ? '0, 245, 255' : '255, 107, 0';
+
+  const isShowcase = activePage === 'showcase';
 
   const renderPage = () => {
     const pageProps = { vehicle, simulation, accentColor, accentRgb };
@@ -46,6 +52,10 @@ export function SimulationLayout({ vehicle, onBack }) {
         return <SuspensionPage {...pageProps} />;
       case 'telemetry':
         return <TelemetryPage {...pageProps} />;
+      case 'showcase':
+        return vehicle.id === 'porsche918'
+          ? <Porsche918ShowcasePage />
+          : <BMWM5ShowcasePage />;
       default:
         return <DashboardPage {...pageProps} />;
     }
@@ -154,8 +164,8 @@ export function SimulationLayout({ vehicle, onBack }) {
 
       {/* Main content */}
       <main className="flex-1 flex flex-col overflow-hidden">
-        {/* Top header */}
-        <header
+        {/* Top header — hidden on showcase page */}
+        {!isShowcase && <header
           className="h-16 border-b flex items-center justify-between px-8"
           style={{
             backgroundColor: 'rgba(12,12,18,0.8)',
@@ -243,7 +253,7 @@ export function SimulationLayout({ vehicle, onBack }) {
               </span>
             </div>
           </div>
-        </header>
+        </header>}
 
         {/* Page content */}
         <div className="flex-1 overflow-hidden">{renderPage()}</div>
