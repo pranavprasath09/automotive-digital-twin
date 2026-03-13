@@ -1,6 +1,7 @@
+import { memo, useCallback } from 'react';
 import { Fuel } from 'lucide-react';
 
-export function ThrottleSlider({ value, onChange, accentColor = '#00f5ff' }) {
+export const ThrottleSlider = memo(function ThrottleSlider({ value, onChange, accentColor = '#00f5ff' }) {
   const accentRgb = accentColor === '#00f5ff' ? '0, 245, 255' : '255, 107, 0';
 
   return (
@@ -94,4 +95,4 @@ export function ThrottleSlider({ value, onChange, accentColor = '#00f5ff' }) {
       </div>
     </div>
   );
-}
+});

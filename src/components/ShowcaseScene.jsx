@@ -14,6 +14,25 @@ const VehicleModel = React.memo(function VehicleModel({ modelPath, mouseTarget, 
   const currentRotation = useRef({ x: 0, y: 0 });
   const baseRotation = useRef(0);
 
+  // Dispose cloned scene on unmount
+  const sceneRef = useRef(null);
+  useEffect(() => {
+    return () => {
+      if (sceneRef.current) {
+        sceneRef.current.traverse((child) => {
+          if (child.isMesh) {
+            child.geometry?.dispose();
+            if (Array.isArray(child.material)) {
+              child.material.forEach(m => m.dispose());
+            } else {
+              child.material?.dispose();
+            }
+          }
+        });
+      }
+    };
+  }, []);
+
   // Process the model: normalize scale and center at origin
   const { processedScene, modelCenter } = useMemo(() => {
     const cloned = gltf.scene.clone(true);
@@ -62,6 +81,7 @@ const VehicleModel = React.memo(function VehicleModel({ modelPath, mouseTarget, 
     const finalBox = new THREE.Box3().setFromObject(cloned);
     const finalCenter = finalBox.getCenter(new THREE.Vector3());
 
+    sceneRef.current = cloned;
     return { processedScene: cloned, modelCenter: finalCenter };
   }, [gltf.scene]);
 

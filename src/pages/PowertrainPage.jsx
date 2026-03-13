@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, memo, useMemo } from 'react';
+import { useEffect, useState, useRef, memo, useMemo, useCallback } from 'react';
 import {
   XAxis,
   YAxis,
@@ -43,7 +43,7 @@ const CustomTooltip = memo(function CustomTooltip({ active, payload, label, acce
 
 // Horizontal energy flow: [BATTERY] → [V8 ENGINE] → [WHEELS] with electric motors
 // Guaranteed RAF loop — reads latest props via refs, never stops until unmount
-function HybridEnergyFlow({ batteryCharge, electricPower, throttle, rpm, accentColor, accentRgb }) {
+const HybridEnergyFlow = memo(function HybridEnergyFlow({ batteryCharge, electricPower, throttle, rpm, accentColor, accentRgb }) {
   const canvasRef = useRef(null);
   const sizeRef = useRef({ width: 0, height: 0 });
   const animRef = useRef(null);
@@ -196,10 +196,10 @@ function HybridEnergyFlow({ batteryCharge, electricPower, throttle, rpm, accentC
   return (
     <canvas ref={canvasRef} className="w-full h-full" style={{ minHeight: '120px' }} />
   );
-}
+});
 
 // Turbo boost visualization — live updating with spool animation
-function TurboVisualization({ boostPsi, maxBoostPsi, throttle, accentColor, accentRgb }) {
+const TurboVisualization = memo(function TurboVisualization({ boostPsi, maxBoostPsi, throttle, accentColor, accentRgb }) {
   const percentage = Math.min(100, (boostPsi / maxBoostPsi) * 100);
   // Spin as soon as there's any boost; faster spin = more boost
   const spinSpeed = boostPsi > 0.5 ? Math.max(0.08, 1.2 - (boostPsi / maxBoostPsi) * 1.1) : 0;
@@ -276,9 +276,9 @@ function TurboVisualization({ boostPsi, maxBoostPsi, throttle, accentColor, acce
       </div>
     </div>
   );
-}
+});
 
-export function PowertrainPage({ vehicle, simulation, accentColor, accentRgb }) {
+export const PowertrainPage = memo(function PowertrainPage({ vehicle, simulation, accentColor, accentRgb }) {
   const { state, setThrottle } = simulation;
   const [isVisible, setIsVisible] = useState(false);
   const torqueCurve = vehicle.id === 'porsche918' ? porsche918TorqueCurve : bmwM5TorqueCurve;
@@ -389,6 +389,7 @@ export function PowertrainPage({ vehicle, simulation, accentColor, accentRgb }) 
                   stroke={accentColor}
                   fill={`url(#pt-torqueGrad-${vehicle.id})`}
                   strokeWidth={3}
+                  isAnimationActive={false}
                   style={{ filter: `drop-shadow(0 0 6px ${accentColor})` }}
                 />
 
@@ -399,6 +400,7 @@ export function PowertrainPage({ vehicle, simulation, accentColor, accentRgb }) 
                   stroke={hpColor}
                   strokeWidth={3}
                   dot={false}
+                  isAnimationActive={false}
                   style={{ filter: `drop-shadow(0 0 6px ${hpColor})` }}
                 />
               </ComposedChart>
@@ -550,4 +552,4 @@ export function PowertrainPage({ vehicle, simulation, accentColor, accentRgb }) 
       </div>
     </div>
   );
-}
+});

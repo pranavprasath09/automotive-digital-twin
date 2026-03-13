@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useMemo, memo } from 'react';
+import { useEffect, useRef, useState, useMemo, useCallback, memo } from 'react';
 import { ThrottleSlider } from '../components/ThrottleSlider';
 import { SectionHeader } from '../components/SectionHeader';
 import { Activity, Gauge, Zap, Cpu } from 'lucide-react';
@@ -120,7 +120,7 @@ const TachometerFace = memo(function TachometerFace({ redline, accentColor }) {
 });
 
 // Needle — simple prop-driven SVG
-function TachometerNeedle({ rpm, redline }) {
+const TachometerNeedle = memo(function TachometerNeedle({ rpm, redline }) {
   const startAngle = 135;
   const totalAngle = 270;
   const rpmRange = redline + 500;
@@ -147,10 +147,10 @@ function TachometerNeedle({ rpm, redline }) {
       />
     </g>
   );
-}
+});
 
 // RPM Display — centered in gauge, clean with no redline text
-function TachometerDisplay({ rpm, accentColor }) {
+const TachometerDisplay = memo(function TachometerDisplay({ rpm, accentColor }) {
   return (
     <g>
       <text
@@ -179,10 +179,10 @@ function TachometerDisplay({ rpm, accentColor }) {
       </text>
     </g>
   );
-}
+});
 
 // Main Tachometer
-function Tachometer({ rpm, redline, accentColor }) {
+const Tachometer = memo(function Tachometer({ rpm, redline, accentColor }) {
   return (
     <div className="w-full h-full flex items-center justify-center p-4">
       <div style={{ width: '280px', height: '280px' }}>
@@ -199,10 +199,10 @@ function Tachometer({ rpm, redline, accentColor }) {
       </div>
     </div>
   );
-}
+});
 
 // Circular gauge for torque/power — glow follows arc shape only
-function CircularGauge({ value, maxValue, label, unit, accentColor, accentRgb, icon: Icon }) {
+const CircularGauge = memo(function CircularGauge({ value, maxValue, label, unit, accentColor, accentRgb, icon: Icon }) {
   const percentage = Math.min(100, (value / maxValue) * 100);
   const circumference = 2 * Math.PI * 45;
   const strokeDashoffset = circumference - (percentage / 100) * circumference;
@@ -265,10 +265,10 @@ function CircularGauge({ value, maxValue, label, unit, accentColor, accentRgb, i
       <span className="text-xs text-gray-600 mt-1">{percentage.toFixed(0)}% of max</span>
     </div>
   );
-}
+});
 
 // Gear selector with all gears
-function GearSelector({ currentGear, totalGears, accentColor, accentRgb }) {
+const GearSelector = memo(function GearSelector({ currentGear, totalGears, accentColor, accentRgb }) {
   return (
     <div
       className="rounded-2xl p-5 border"
@@ -319,10 +319,10 @@ function GearSelector({ currentGear, totalGears, accentColor, accentRgb }) {
       </div>
     </div>
   );
-}
+});
 
 // Mini live graph — unique gradient IDs per instance
-function MiniGraph({ data, dataKey, color, label, id }) {
+const MiniGraph = memo(function MiniGraph({ data, dataKey, color, label, id }) {
   const gradientId = `dash-miniGrad-${id || dataKey}`;
   return (
     <div
@@ -362,9 +362,9 @@ function MiniGraph({ data, dataKey, color, label, id }) {
       </div>
     </div>
   );
-}
+});
 
-export function DashboardPage({ vehicle, simulation, accentColor, accentRgb }) {
+export const DashboardPage = memo(function DashboardPage({ vehicle, simulation, accentColor, accentRgb }) {
   const { state, setThrottle } = simulation;
   const [history, setHistory] = useState([]);
   const [isVisible, setIsVisible] = useState(false);
@@ -384,7 +384,12 @@ export function DashboardPage({ vehicle, simulation, accentColor, accentRgb }) {
           torque: s.torque,
           speed: s.speed,
         };
-        return [...prev.slice(-30), newEntry];
+        if (prev.length >= 30) {
+          const next = prev.slice(1);
+          next.push(newEntry);
+          return next;
+        }
+        return [...prev, newEntry];
       });
     }, 100);
     return () => clearInterval(interval);
@@ -558,4 +563,4 @@ export function DashboardPage({ vehicle, simulation, accentColor, accentRgb }) {
       </div>
     </div>
   );
-}
+});

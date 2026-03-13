@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, memo, useMemo } from 'react';
 import { ThrottleSlider } from '../components/ThrottleSlider';
 import { SectionHeader } from '../components/SectionHeader';
 import { Settings, Gauge, ArrowUp, ArrowDown, Zap, RotateCw } from 'lucide-react';
@@ -74,7 +74,7 @@ function MechanicalGear({ x, y, radius, teeth, rotation, isActive, accentColor, 
 }
 
 // Continuous RAF loop — always renders even when simulation is paused
-function AnimatedGearbox({ currentGear, totalGears, rpm, redline, accentColor, accentRgb }) {
+const AnimatedGearbox = memo(function AnimatedGearbox({ currentGear, totalGears, rpm, redline, accentColor, accentRgb }) {
   const canvasRef = useRef(null);
   const sizeRef = useRef({ width: 0, height: 0 });
   const animRef = useRef(null);
@@ -201,9 +201,9 @@ function AnimatedGearbox({ currentGear, totalGears, rpm, redline, accentColor, a
       style={{ minHeight: '300px' }}
     />
   );
-}
+});
 
-function GearRatioBarChart({ ratios, currentGear, accentColor, accentRgb }) {
+const GearRatioBarChart = memo(function GearRatioBarChart({ ratios, currentGear, accentColor, accentRgb }) {
   const maxRatio = Math.max(...ratios);
 
   return (
@@ -257,9 +257,9 @@ function GearRatioBarChart({ ratios, currentGear, accentColor, accentRgb }) {
       })}
     </div>
   );
-}
+});
 
-function TorqueMultiplication({ inputTorque, ratio, finalDrive, accentColor, accentRgb }) {
+const TorqueMultiplication = memo(function TorqueMultiplication({ inputTorque, ratio, finalDrive, accentColor, accentRgb }) {
   const outputTorque = Math.round(inputTorque * ratio * finalDrive);
   const multiplication = ratio * finalDrive;
   // Pulse intensity based on torque output — 0 at idle, 1 at high torque
@@ -340,9 +340,9 @@ function TorqueMultiplication({ inputTorque, ratio, finalDrive, accentColor, acc
       </div>
     </div>
   );
-}
+});
 
-export function TransmissionPage({ vehicle, simulation, accentColor, accentRgb }) {
+export const TransmissionPage = memo(function TransmissionPage({ vehicle, simulation, accentColor, accentRgb }) {
   const { state, setThrottle } = simulation;
   const [isVisible, setIsVisible] = useState(false);
 
@@ -527,4 +527,4 @@ export function TransmissionPage({ vehicle, simulation, accentColor, accentRgb }
       </div>
     </div>
   );
-}
+});

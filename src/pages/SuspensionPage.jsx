@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback, memo } from 'react';
 import { ThrottleSlider } from '../components/ThrottleSlider';
 import { SectionHeader } from '../components/SectionHeader';
 import { Activity, ArrowDownUp, Move, Gauge } from 'lucide-react';
 
 // Full-panel bird's eye car diagram with helix coil springs
 // Own RAF loop — reads latest values from refs, runs every frame
-function AnimatedCarVisualization({ vehicle, state, suspension, accentColor, accentRgb }) {
+const AnimatedCarVisualization = memo(function AnimatedCarVisualization({ vehicle, state, suspension, accentColor, accentRgb }) {
   const canvasRef = useRef(null);
   const sizeRef = useRef({ width: 0, height: 0 });
   const animationRef = useRef(null);
@@ -369,7 +369,7 @@ function AnimatedCarVisualization({ vehicle, state, suspension, accentColor, acc
   }, []); // empty deps — loop runs forever
 
   return <canvas ref={canvasRef} className="w-full h-full" />;
-}
+});
 
 // Suspension physics for the right-side panels (weight distribution, dials, bar charts)
 // These are React-driven so useMemo is fine — they update when state changes
@@ -404,7 +404,7 @@ function useSuspensionPhysics(vehicle, state) {
 }
 
 // SVG Dial for pitch/roll/yaw
-function DynamicsDial({ value, maxValue, label, unit, accentColor, accentRgb }) {
+const DynamicsDial = memo(function DynamicsDial({ value, maxValue, label, unit, accentColor, accentRgb }) {
   const normalizedAngle = (value / maxValue) * 90;
 
   return (
@@ -452,9 +452,9 @@ function DynamicsDial({ value, maxValue, label, unit, accentColor, accentRgb }) 
       </div>
     </div>
   );
-}
+});
 
-export function SuspensionPage({ vehicle, simulation, accentColor, accentRgb }) {
+export const SuspensionPage = memo(function SuspensionPage({ vehicle, simulation, accentColor, accentRgb }) {
   const { state, setThrottle } = simulation;
   const [isVisible, setIsVisible] = useState(false);
   const suspension = useSuspensionPhysics(vehicle, state);
@@ -654,4 +654,4 @@ export function SuspensionPage({ vehicle, simulation, accentColor, accentRgb }) 
       </div>
     </div>
   );
-}
+});

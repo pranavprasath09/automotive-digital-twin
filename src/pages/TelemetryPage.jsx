@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, memo, useCallback } from 'react';
 import {
   Line,
   XAxis,
@@ -22,7 +22,7 @@ import {
   Flag,
 } from 'lucide-react';
 
-function LiveMiniGraph({ data, dataKey, color, label, unit, maxValue, currentValue, id }) {
+const LiveMiniGraph = memo(function LiveMiniGraph({ data, dataKey, color, label, unit, maxValue, currentValue, id }) {
   const gradientId = `telem-miniGrad-${id || dataKey}`;
   return (
     <div className="flex flex-col h-full">
@@ -62,9 +62,9 @@ function LiveMiniGraph({ data, dataKey, color, label, unit, maxValue, currentVal
       </div>
     </div>
   );
-}
+});
 
-function LapTimer({ isRunning, accentColor, accentRgb }) {
+const LapTimer = memo(function LapTimer({ isRunning, accentColor, accentRgb }) {
   const [time, setTime] = useState(0);
   const [laps, setLaps] = useState([]);
   const [bestLap, setBestLap] = useState(null);
@@ -149,9 +149,9 @@ function LapTimer({ isRunning, accentColor, accentRgb }) {
       </div>
     </div>
   );
-}
+});
 
-function DataFeed({ icon: Icon, label, value, unit, color, large = false }) {
+const DataFeed = memo(function DataFeed({ icon: Icon, label, value, unit, color, large = false }) {
   return (
     <div className="flex items-center justify-between py-2 border-b border-white/[0.04] last:border-0">
       <div className="flex items-center gap-2">
@@ -169,9 +169,9 @@ function DataFeed({ icon: Icon, label, value, unit, color, large = false }) {
       </div>
     </div>
   );
-}
+});
 
-export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
+export const TelemetryPage = memo(function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
   const { state, setThrottle } = simulation;
   const [history, setHistory] = useState([]);
   const [isVisible, setIsVisible] = useState(false);
@@ -203,7 +203,12 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
           speedPct: (s.speed / vehicle.maxSpeed) * 100,
           torquePct: (s.torque / vehicle.engine.maxTorque) * 100,
         };
-        return [...prev.slice(-maxHistoryLength + 1), newEntry];
+        if (prev.length >= maxHistoryLength) {
+          const next = prev.slice(1);
+          next.push(newEntry);
+          return next;
+        }
+        return [...prev, newEntry];
       });
     }, 80);
 
@@ -478,4 +483,4 @@ export function TelemetryPage({ vehicle, simulation, accentColor, accentRgb }) {
       </div>
     </div>
   );
-}
+});
