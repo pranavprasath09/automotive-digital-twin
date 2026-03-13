@@ -3,26 +3,51 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useGLTF, Environment, ContactShadows, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 
+// Target size for all models — consistent across both vehicles
+const TARGET_SIZE = 3.6; // longest dimension in world units
+const MODEL_Y_OFFSET = 0; // sits on ground plane at y=0
+
 // ─── Vehicle Model ───────────────────────────────────────────────
-const VehicleModel = React.memo(function VehicleModel({ modelPath, accentColor, mouseTarget }) {
+const VehicleModel = React.memo(function VehicleModel({ modelPath, mouseTarget }) {
   const gltf = useGLTF(modelPath);
-  const groupRef = useRef();
+  const wrapperRef = useRef();
   const currentRotation = useRef({ x: 0, y: 0 });
   const baseRotation = useRef(0);
-  const isInteracting = useRef(false);
   const lastInteraction = useRef(0);
 
-  const scene = useMemo(() => {
+  // Process the model: normalize scale and center at origin
+  const { processedScene, modelCenter } = useMemo(() => {
     const cloned = gltf.scene.clone(true);
-    // Center and scale the model
-    const box = new THREE.Box3().setFromObject(cloned);
-    const center = box.getCenter(new THREE.Vector3());
-    const size = box.getSize(new THREE.Vector3());
-    const maxDim = Math.max(size.x, size.y, size.z);
-    const scale = 3.0 / maxDim;
-    cloned.scale.setScalar(scale);
-    cloned.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
 
+    // Force update all world matrices before measuring
+    cloned.updateMatrixWorld(true);
+
+    // Measure the true world-space bounding box
+    const box = new THREE.Box3().setFromObject(cloned);
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+
+    // Scale so the longest dimension matches TARGET_SIZE
+    const maxDim = Math.max(size.x, size.y, size.z);
+    const scale = maxDim > 0 ? TARGET_SIZE / maxDim : 1;
+
+    // Apply scale to root
+    cloned.scale.setScalar(scale);
+
+    // After scaling, re-measure to get exact scaled bounds
+    cloned.updateMatrixWorld(true);
+    const scaledBox = new THREE.Box3().setFromObject(cloned);
+    const scaledCenter = scaledBox.getCenter(new THREE.Vector3());
+    const scaledMin = scaledBox.min;
+
+    // Shift so the model is centered horizontally and sits on y=0
+    cloned.position.set(
+      cloned.position.x - scaledCenter.x,
+      cloned.position.y - scaledMin.y + MODEL_Y_OFFSET,
+      cloned.position.z - scaledCenter.z
+    );
+
+    // Set up materials
     cloned.traverse((child) => {
       if (child.isMesh) {
         child.castShadow = true;
@@ -33,30 +58,39 @@ const VehicleModel = React.memo(function VehicleModel({ modelPath, accentColor, 
       }
     });
 
-    return cloned;
+    // Compute the visual center height for orbit target
+    cloned.updateMatrixWorld(true);
+    const finalBox = new THREE.Box3().setFromObject(cloned);
+    const finalCenter = finalBox.getCenter(new THREE.Vector3());
+
+    return { processedScene: cloned, modelCenter: finalCenter };
   }, [gltf.scene]);
 
-  useFrame((_, delta) => {
-    if (!groupRef.current) return;
+  useFrame(() => {
+    if (!wrapperRef.current) return;
     const now = performance.now();
 
-    // Slow base rotation when not interacting
-    if (!isInteracting.current && now - lastInteraction.current > 2000) {
+    // Slow base rotation when idle
+    if (now - lastInteraction.current > 2000) {
       baseRotation.current += 0.001;
     }
 
-    // Mouse-follow rotation with heavy damping
+    // Mouse-follow rotation with heavy lerp damping
     const targetX = mouseTarget.current.y * 0.17; // ±10 deg vertical
     const targetY = mouseTarget.current.x * 0.44 + baseRotation.current; // ±25 deg horizontal
 
     currentRotation.current.x += (targetX - currentRotation.current.x) * 0.05;
     currentRotation.current.y += (targetY - currentRotation.current.y) * 0.05;
 
-    groupRef.current.rotation.x = currentRotation.current.x;
-    groupRef.current.rotation.y = currentRotation.current.y;
+    wrapperRef.current.rotation.x = currentRotation.current.x;
+    wrapperRef.current.rotation.y = currentRotation.current.y;
   });
 
-  return <primitive ref={groupRef} object={scene} />;
+  return (
+    <group ref={wrapperRef}>
+      <primitive object={processedScene} />
+    </group>
+  );
 });
 
 // ─── Light Sweep ─────────────────────────────────────────────────
@@ -66,7 +100,6 @@ const LightSweep = React.memo(function LightSweep({ accentColor }) {
   useFrame(({ clock }) => {
     if (!lightRef.current) return;
     const t = clock.getElapsedTime();
-    // Sweep every 8 seconds
     const sweep = Math.sin(t * 0.785) * 6;
     lightRef.current.position.x = sweep;
   });
@@ -88,7 +121,7 @@ const LightSweep = React.memo(function LightSweep({ accentColor }) {
 const LightingRig = React.memo(function LightingRig({ accentColor }) {
   return (
     <>
-      {/* Key light - upper left, warm white */}
+      {/* Key light — upper left, warm white */}
       <spotLight
         position={[-5, 6, 5]}
         angle={0.5}
@@ -100,9 +133,9 @@ const LightingRig = React.memo(function LightingRig({ accentColor }) {
         shadow-mapSize-height={1024}
         shadow-bias={-0.0001}
       />
-      {/* Fill light - cool blue from right */}
+      {/* Fill light — cool blue from right */}
       <pointLight position={[5, 3, 2]} intensity={0.8} color="#6688cc" />
-      {/* Rim light - accent color from behind */}
+      {/* Rim light — accent color from behind */}
       <spotLight
         position={[0, 3, -5]}
         angle={0.6}
@@ -111,7 +144,7 @@ const LightingRig = React.memo(function LightingRig({ accentColor }) {
         color={accentColor}
         castShadow={false}
       />
-      {/* Ground bounce - subtle warm from below */}
+      {/* Ground bounce — subtle warm from below */}
       <pointLight position={[0, -2, 0]} intensity={0.3} color="#ffddaa" />
       {/* Ambient fill */}
       <ambientLight intensity={0.15} />
@@ -135,17 +168,40 @@ const GroundPlane = React.memo(function GroundPlane({ accentColor }) {
   );
 });
 
+// ─── Camera Reset ────────────────────────────────────────────────
+// Imperatively reset camera + controls on every mount so navigating
+// away and back always starts from the canonical view.
+function CameraReset() {
+  const { camera } = useThree();
+
+  useEffect(() => {
+    camera.position.set(0, 1.8, 4.5);
+    camera.lookAt(0, 0.8, 0);
+    camera.updateProjectionMatrix();
+  }, [camera]);
+
+  return null;
+}
+
 // ─── Controls wrapper ────────────────────────────────────────────
-function SceneControls({ mouseTarget }) {
+const SceneControls = React.memo(function SceneControls() {
   const controlsRef = useRef();
+
+  // Reset controls target on mount
+  useEffect(() => {
+    if (controlsRef.current) {
+      controlsRef.current.target.set(0, 0.8, 0);
+      controlsRef.current.update();
+    }
+  }, []);
 
   return (
     <OrbitControls
       ref={controlsRef}
       enablePan={false}
       enableZoom={true}
-      minDistance={3}
-      maxDistance={10}
+      minDistance={2.5}
+      maxDistance={6}
       minPolarAngle={Math.PI * 0.25}
       maxPolarAngle={Math.PI * 0.55}
       target={[0, 0.8, 0]}
@@ -153,7 +209,7 @@ function SceneControls({ mouseTarget }) {
       dampingFactor={0.05}
     />
   );
-}
+});
 
 // ─── Main Scene Export ───────────────────────────────────────────
 export const ShowcaseScene = React.memo(function ShowcaseScene({ modelPath, accentColor }) {
@@ -178,7 +234,6 @@ export const ShowcaseScene = React.memo(function ShowcaseScene({ modelPath, acce
   const handleMouseMove = useCallback((e) => {
     const b = boundsRef.current;
     if (b.width === 0) return;
-    // Normalize to -1..1
     mouseTarget.current.x = ((e.clientX - b.left) / b.width - 0.5) * 2;
     mouseTarget.current.y = ((e.clientY - b.top) / b.height - 0.5) * 2;
   }, []);
@@ -198,20 +253,20 @@ export const ShowcaseScene = React.memo(function ShowcaseScene({ modelPath, acce
       <Canvas
         shadows
         gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
-        camera={{ position: [0, 2, 6], fov: 40 }}
+        camera={{ position: [0, 1.8, 4.5], fov: 40 }}
         dpr={[1, 2]}
         style={{ background: 'transparent' }}
       >
         <Suspense fallback={null}>
+          <CameraReset />
           <LightingRig accentColor={accentColor} />
           <VehicleModel
             modelPath={modelPath}
-            accentColor={accentColor}
             mouseTarget={mouseTarget}
           />
           <GroundPlane accentColor={accentColor} />
           <Environment preset="studio" background={false} />
-          <SceneControls mouseTarget={mouseTarget} />
+          <SceneControls />
         </Suspense>
       </Canvas>
     </div>
