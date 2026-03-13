@@ -104,28 +104,56 @@ export function useSimulation(vehicle) {
         baseHp += turboBoost * (v.engine.maxHorsepower * 0.15);
       }
 
-      // RPM dynamics — gear-dependent rise rate
+      // RPM dynamics — torque-based rise, powerful in every gear
       let newRpm = prev.rpm;
-      const gearFactor = v.transmission.ratios[prev.gear - 1] / v.transmission.ratios[0]; // higher gear = slower RPM rise
-      const throttleForce = prev.throttle > 0 ? (prev.throttle / 100) * 2500 * gearFactor : -800;
-      const loadForce = prev.speed * 5;
-      const rpmChange = (throttleForce - loadForce) * dt;
-      newRpm = Math.max(v.engine.idleRpm, Math.min(v.engine.redline, prev.rpm + rpmChange));
-
-      // Auto gear shift — use actual gear ratios for RPM drop/rise
-      let newGear = prev.gear;
       const ratios = v.transmission.ratios;
-      if (newRpm >= v.engine.redline * 0.95 && prev.gear < v.transmission.gears) {
+      const currentRatio = ratios[prev.gear - 1];
+
+      if (prev.throttle > 0) {
+        // Base RPM rise: 3000 RPM/s in 1st gear at full throttle
+        // Scale down in higher gears but enforce a strong minimum
+        const baseRise = 3000;
+        const ratioScale = currentRatio / ratios[0]; // 1.0 in 1st, ~0.17 in 7th
+        // Blend: mostly ratio-based but with a strong floor so high gears still feel powerful
+        const riseRate = baseRise * Math.max(0.3, ratioScale) * torqueMultiplier;
+        // Apply throttle
+        const throttleRise = (prev.throttle / 100) * riseRate;
+        // Aero/friction drag on RPM — proportional to how close we are to top speed
+        const speedRatio = prev.speed / maxSpeed;
+        const dragForce = speedRatio * speedRatio * riseRate * 0.8; // quadratic drag
+        const netRise = throttleRise - dragForce;
+        // Enforce minimum rise at full throttle: 800 RPM/s even in 7th
+        const minRise = (prev.throttle / 100) * 800 * (1 - speedRatio * 0.9);
+        newRpm = prev.rpm + Math.max(netRise, minRise) * dt;
+      } else {
+        // Off-throttle: aggressive engine braking — RPM falls fast
+        // Higher gears = faster RPM drop (more engine braking effect)
+        const brakingRate = 1500 + (prev.speed / maxSpeed) * 2000;
+        newRpm = prev.rpm - brakingRate * dt;
+      }
+      newRpm = Math.max(v.engine.idleRpm, Math.min(v.engine.redline, newRpm));
+
+      // Auto gear shift
+      let newGear = prev.gear;
+      // Vehicle-specific upshift points
+      const upshiftPct = v.id === 'porsche918' ? 0.85 : 0.80;
+      const upshiftRpm = v.engine.redline * upshiftPct;
+      // Minimum RPM floor after upshift
+      const minPostShiftRpm = v.id === 'porsche918' ? 3500 : 2500;
+
+      if (newRpm >= upshiftRpm && prev.gear < v.transmission.gears && prev.throttle > 20) {
+        // Upshift — use gear ratio math with a floor
         newGear = prev.gear + 1;
-        newRpm = newRpm * (ratios[newGear - 1] / ratios[prev.gear - 1]);
-      } else if (newRpm <= v.engine.idleRpm * 1.3 && prev.gear > 1 && prev.throttle < 20) {
-        // Coast downshift
+        const ratioDrop = ratios[newGear - 1] / ratios[prev.gear - 1];
+        newRpm = Math.max(minPostShiftRpm, newRpm * ratioDrop);
+      } else if (newRpm <= v.engine.idleRpm * 1.8 && prev.gear > 1 && prev.throttle < 15) {
+        // Coast downshift — triggers early and fast during deceleration
         newGear = prev.gear - 1;
-        newRpm = newRpm * (ratios[newGear - 1] / ratios[prev.gear - 1]);
-      } else if (prev.throttle > 80 && newRpm < v.engine.redline * 0.5 && prev.gear > 1) {
+        newRpm = Math.min(v.engine.redline * 0.6, newRpm * (ratios[newGear - 1] / ratios[prev.gear - 1]));
+      } else if (prev.throttle > 80 && newRpm < v.engine.redline * 0.45 && prev.gear > 1) {
         // Kickdown — aggressive downshift under heavy throttle at low RPM
         newGear = prev.gear - 1;
-        newRpm = Math.min(v.engine.redline * 0.9, newRpm * (ratios[newGear - 1] / ratios[prev.gear - 1]));
+        newRpm = Math.min(v.engine.redline * 0.85, newRpm * (ratios[newGear - 1] / ratios[prev.gear - 1]));
       }
 
       // Calculate speed

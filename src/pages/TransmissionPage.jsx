@@ -262,12 +262,20 @@ function GearRatioBarChart({ ratios, currentGear, accentColor, accentRgb }) {
 function TorqueMultiplication({ inputTorque, ratio, finalDrive, accentColor, accentRgb }) {
   const outputTorque = Math.round(inputTorque * ratio * finalDrive);
   const multiplication = ratio * finalDrive;
+  // Pulse intensity based on torque output — 0 at idle, 1 at high torque
+  const intensity = Math.min(1, inputTorque / 400);
 
   return (
-    <div className="flex items-center justify-between gap-4">
-      <div className="flex-1 text-center">
+    <div className="w-full flex items-center justify-center gap-6">
+      <div className="text-center min-w-[100px]">
         <div className="text-xs text-gray-500 uppercase tracking-widest font-light mb-2">Input</div>
-        <div className="text-3xl font-mono font-light text-white">
+        <div
+          className="text-3xl font-mono font-light tabular-nums transition-colors duration-150"
+          style={{
+            color: intensity > 0.1 ? 'white' : 'rgba(255,255,255,0.4)',
+            textShadow: intensity > 0.1 ? `0 0 ${10 + intensity * 15}px rgba(255,255,255,0.3)` : 'none',
+          }}
+        >
           {Math.round(inputTorque)}
           <span className="text-sm text-gray-500 ml-1">Nm</span>
         </div>
@@ -276,44 +284,55 @@ function TorqueMultiplication({ inputTorque, ratio, finalDrive, accentColor, acc
       <div className="flex flex-col items-center gap-1">
         <div className="flex items-center gap-2">
           <div
-            className="w-12 h-px"
-            style={{ backgroundColor: `rgba(${accentRgb}, 0.3)` }}
+            className="w-12 h-px transition-all duration-150"
+            style={{
+              backgroundColor: `rgba(${accentRgb}, ${0.15 + intensity * 0.5})`,
+              boxShadow: intensity > 0.2 ? `0 0 ${intensity * 8}px rgba(${accentRgb}, ${intensity * 0.4})` : 'none',
+            }}
           />
           <div
-            className="px-3 py-1.5 rounded-lg border"
+            className="px-3 py-1.5 rounded-lg border transition-all duration-150"
             style={{
-              backgroundColor: `rgba(${accentRgb}, 0.1)`,
-              borderColor: `rgba(${accentRgb}, 0.3)`,
+              backgroundColor: `rgba(${accentRgb}, ${0.05 + intensity * 0.15})`,
+              borderColor: `rgba(${accentRgb}, ${0.2 + intensity * 0.4})`,
+              boxShadow: intensity > 0.2 ? `0 0 ${intensity * 12}px rgba(${accentRgb}, ${intensity * 0.2})` : 'none',
             }}
           >
             <span
-              className="text-sm font-mono"
+              className="text-sm font-mono tabular-nums"
               style={{ color: accentColor }}
             >
               ×{multiplication.toFixed(2)}
             </span>
           </div>
           <div
-            className="w-12 h-px"
-            style={{ backgroundColor: `rgba(${accentRgb}, 0.3)` }}
+            className="w-12 h-px transition-all duration-150"
+            style={{
+              backgroundColor: `rgba(${accentRgb}, ${0.15 + intensity * 0.5})`,
+              boxShadow: intensity > 0.2 ? `0 0 ${intensity * 8}px rgba(${accentRgb}, ${intensity * 0.4})` : 'none',
+            }}
           />
           <div
-            className="w-0 h-0 border-t-4 border-b-4 border-l-8"
+            className="w-0 h-0 border-t-4 border-b-4 border-l-8 transition-all duration-150"
             style={{
               borderTopColor: 'transparent',
               borderBottomColor: 'transparent',
               borderLeftColor: accentColor,
+              filter: intensity > 0.2 ? `drop-shadow(0 0 ${intensity * 6}px ${accentColor})` : 'none',
             }}
           />
         </div>
         <span className="text-xs text-gray-600">Ratio × Final</span>
       </div>
 
-      <div className="flex-1 text-center">
+      <div className="text-center min-w-[100px]">
         <div className="text-xs text-gray-500 uppercase tracking-widest font-light mb-2">Output</div>
         <div
-          className="text-3xl font-mono font-light"
-          style={{ color: accentColor, textShadow: `0 0 20px rgba(${accentRgb}, 0.5)` }}
+          className="text-3xl font-mono font-light tabular-nums transition-all duration-150"
+          style={{
+            color: accentColor,
+            textShadow: `0 0 ${12 + intensity * 25}px rgba(${accentRgb}, ${0.3 + intensity * 0.4})`,
+          }}
         >
           {outputTorque}
           <span className="text-sm text-gray-500 ml-1">Nm</span>
@@ -332,8 +351,9 @@ export function TransmissionPage({ vehicle, simulation, accentColor, accentRgb }
   }, []);
 
   const currentRatio = vehicle.transmission.ratios[state.gear - 1];
-  const shouldUpshift = state.rpm > vehicle.engine.redline * 0.9 && state.gear < vehicle.transmission.gears;
-  const shouldDownshift = state.rpm < vehicle.engine.idleRpm * 1.5 && state.gear > 1 && state.throttle < 20;
+  const upshiftPct = vehicle.id === 'porsche918' ? 0.85 : 0.80;
+  const shouldUpshift = state.rpm > vehicle.engine.redline * (upshiftPct - 0.05) && state.gear < vehicle.transmission.gears;
+  const shouldDownshift = state.rpm < vehicle.engine.idleRpm * 2.0 && state.gear > 1 && state.throttle < 20;
 
   return (
     <div className="h-full overflow-hidden flex flex-col p-6 gap-4">
@@ -396,7 +416,7 @@ export function TransmissionPage({ vehicle, simulation, accentColor, accentRgb }
           }}
         >
           <SectionHeader title="Torque Multiplication" icon={Zap} accentColor={accentColor} />
-          <div className="flex-1 flex items-center">
+          <div className="flex-1 flex items-center justify-center">
             <TorqueMultiplication
               inputTorque={state.torque}
               ratio={currentRatio}
@@ -463,7 +483,7 @@ export function TransmissionPage({ vehicle, simulation, accentColor, accentRgb }
               />
               <div
                 className="absolute top-0 bottom-0 w-0.5 bg-green-400"
-                style={{ left: '90%', boxShadow: '0 0 8px #22c55e' }}
+                style={{ left: `${upshiftPct * 100}%`, boxShadow: '0 0 8px #22c55e' }}
               />
             </div>
 
